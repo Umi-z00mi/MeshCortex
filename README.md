@@ -1,16 +1,21 @@
 # MeshCortex
 AI-powered Meshtastic Assistant  Intelligent communication over LoRa mesh networks.
 
+## Build
+
+MeshCortex requires CMake and a C++17-compatible compiler.
+
+```sh
+cmake -S . -B build
+cmake --build build
+```
+
+Run the executable:
+
+```sh
+./build/MeshCortex
+```
+
 ## License
 
-MeshCortex is source-available software.
-
-Personal and non-commercial use is permitted
-under the terms of the LICENSE file.
-
-Commercial use, redistribution for commercial
-purposes, and commercial deployment require
-prior written permission from the copyright owner.
-
-For commercial licensing:
-d@ptr0.com
+See [LICENSE](LICENSE).
