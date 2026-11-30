@@ -1,0 +1,21 @@
+# meshtasticd TCP connection
+meshtastic_host=127.0.0.1
+meshtastic_port=4403
+channel_index=0
+
+# Local Ollama API
+ollama_url=http://127.0.0.1:11434/api/generate
+ollama_model=gemma3:4b
+
+# Respond to private messages and channel messages starting with this trigger
+trigger_word=!ai
+system_prompt=Ти си приятелски настроен и полезен AI асистент в Meshtastic LoRa mesh мрежа. Винаги говори на български. Отговаряй кратко и ясно, без Markdown.
+
+# Bounded work queues and number of concurrent Ollama requests
+worker_count=2
+max_queue_size=10
+max_prompt_length=300
+max_response_length=150
+max_packet_size=180
+packet_delay_ms=3000
+ollama_timeout_seconds=180

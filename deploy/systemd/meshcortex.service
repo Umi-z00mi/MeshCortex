@@ -1,0 +1,19 @@
+[Unit]
+Description=MeshCortex Meshtastic AI agent
+Wants=network-online.target meshtasticd.service ollama.service
+After=network-online.target meshtasticd.service ollama.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/MeshCortex --config /etc/meshcortex.conf
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=200
+DynamicUser=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

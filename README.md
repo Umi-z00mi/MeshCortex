@@ -1,21 +1,68 @@
 # MeshCortex
-AI-powered Meshtastic Assistant  Intelligent communication over LoRa mesh networks.
+MeshCortex is a long-running AI agent for a Meshtastic LoRa network. It receives
+messages from `meshtasticd`, sends eligible prompts to Ollama, and returns short
+AI responses over the mesh.
 
-## Build
+## Build on Raspberry Pi OS
 
-MeshCortex requires CMake and a C++17-compatible compiler.
+Install the build dependencies:
 
-```sh
-cmake -S . -B build
-cmake --build build
+```bash
+sudo apt update
+sudo apt install build-essential cmake git protobuf-compiler libprotobuf-dev \
+  libcurl4-openssl-dev nlohmann-json3-dev
 ```
 
-Run the executable:
+Configure and build. CMake downloads the pinned Meshtastic protobuf
+definitions during the first configure:
 
-```sh
-./build/MeshCortex
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j2
+ctest --test-dir build --output-on-failure
 ```
+
+For development on macOS, install dependencies with:
+
+```bash
+brew install cmake protobuf curl nlohmann-json
+```
+
+## Configure and run
+
+Copy and edit the example configuration:
+
+```bash
+sudo cp config/meshcortex.conf.example /etc/meshcortex.conf
+```
+
+Set the Meshtastic daemon address, Ollama model, channel, and prompt to match
+your network. Run in the foreground while testing:
+
+```bash
+./build/MeshCortex --config /etc/meshcortex.conf
+```
+
+To install the executable and systemd service:
+
+```bash
+sudo cmake --install build --prefix /usr
+sudo systemctl daemon-reload
+sudo systemctl enable --now meshcortex
+```
+
+The service runs MeshCortex in the foreground, restarts it after failures, and
+expects `meshtasticd` on TCP port 4403 and Ollama on port 11434 by default.
+The default systemd stop timeout is 200 seconds; increase it if you raise
+`ollama_timeout_seconds` or tune response length and packet delay to allow
+multi-packet replies to finish during shutdown.
+See [the architecture document](document/architecture.md) for message flow,
+queue behavior, and shutdown details.
+The `max_packet_size` setting limits UTF-8 text bytes per radio packet and is
+capped at 479 bytes to leave room for the Protobuf envelope in a Meshtastic
+frame.
 
 ## License
 
-See [LICENSE](LICENSE).
+MeshCortex is licensed under the GNU General Public License, version 3. See
+[LICENSE](LICENSE) and [FOSS component inventory](document/FOSS-components.md).
