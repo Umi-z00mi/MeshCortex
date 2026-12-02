@@ -22,6 +22,10 @@ cmake --build build -j2
 ctest --test-dir build --output-on-failure
 ```
 
+Generated Meshtastic protobuf headers are treated as system headers, so warnings
+from deprecated symbols in upstream-generated code do not obscure warnings in
+MeshCortex sources.
+
 For development on macOS, install dependencies with:
 
 ```bash

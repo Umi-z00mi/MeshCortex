@@ -82,7 +82,7 @@ add_library(meshcortex_meshtastic_proto STATIC
     ${MESHTASTIC_PROTO_HEADERS}
 )
 target_include_directories(meshcortex_meshtastic_proto
-    PUBLIC "${MESHTASTIC_GENERATED_DIR}"
+    SYSTEM PUBLIC "${MESHTASTIC_GENERATED_DIR}"
 )
 target_link_libraries(meshcortex_meshtastic_proto
     PUBLIC protobuf::libprotobuf
