@@ -44,7 +44,8 @@ flowchart LR
   connection active, exposes decoded packets to the application, and logs
   protocol activity at debug level. It caches node names from node-info updates
   for log output; node IDs are displayed in hexadecimal with long names, or
-  short names when long names are unavailable.
+  short names when long names are unavailable. Outgoing packet IDs are
+  randomly generated non-zero 32-bit values to reduce mesh-wide collisions.
 - **MessageRouter** filters non-text messages and this node's own messages.
   It accepts private text messages and channel text messages on the configured
   channel when they begin with the trigger word.

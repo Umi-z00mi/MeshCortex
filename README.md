@@ -67,6 +67,8 @@ these logs may be accessible to others. MeshCortex log lines omit timestamps;
 the system journal provides them when running as a service. Meshtastic packet
 and node IDs in logs use hexadecimal; known node IDs include the node's long
 name, falling back to its short name.
+Outgoing packet IDs are randomly generated as non-zero 32-bit values to reduce
+collisions with packets elsewhere on the mesh.
 The default systemd stop timeout is 200 seconds; increase it if you raise
 `ollama_timeout_seconds` or tune response length and packet delay to allow
 multi-packet replies to finish during shutdown.

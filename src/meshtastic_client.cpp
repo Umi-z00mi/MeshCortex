@@ -29,6 +29,14 @@ namespace
 
 constexpr auto heartbeatInterval = std::chrono::minutes(5);
 
+std::mt19937 createPacketIdGenerator()
+{
+    std::random_device randomDevice;
+    std::seed_seq seed{randomDevice(), randomDevice(), randomDevice(),
+                       randomDevice()};
+    return std::mt19937(seed);
+}
+
 }
 
 MeshtasticClient::MeshtasticClient(std::string host,
@@ -36,7 +44,8 @@ MeshtasticClient::MeshtasticClient(std::string host,
                                    std::uint8_t channelIndex)
     : host_(std::move(host)),
       port_(port),
-      channelIndex_(channelIndex)
+      channelIndex_(channelIndex),
+      packetIdGenerator_(createPacketIdGenerator())
 {
 }
 
@@ -311,6 +320,17 @@ std::string MeshtasticClient::formatNodeNumber(std::uint32_t nodeNumber) const
     return formatted.str();
 }
 
+std::uint32_t MeshtasticClient::nextPacketId()
+{
+    std::lock_guard<std::mutex> lock(packetIdMutex_);
+    std::uint32_t packetId = 0;
+    while (packetId == 0)
+    {
+        packetId = packetIdGenerator_();
+    }
+    return packetId;
+}
+
 void MeshtasticClient::sendHeartbeatIfDue()
 {
     const auto now = std::chrono::steady_clock::now();
@@ -347,7 +367,7 @@ void MeshtasticClient::sendText(const std::string &text,
     packet->set_from(myNodeNumber_.load());
     packet->set_to(destination);
     packet->set_channel(channelIndex_);
-    packet->set_id(nextPacketId_.fetch_add(1));
+    packet->set_id(nextPacketId());
     packet->set_want_ack(true);
 
     auto *data = packet->mutable_decoded();

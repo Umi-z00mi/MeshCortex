@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <functional>
 #include <mutex>
+#include <random>
 #include <string>
 #include <unordered_map>
 
@@ -44,6 +45,7 @@ private:
                    const volatile std::sig_atomic_t &stopRequested);
     void handleFrame(const std::string &payload, const ReceiveHandler &handler);
     std::string formatNodeNumber(std::uint32_t nodeNumber) const;
+    std::uint32_t nextPacketId();
     void sendHeartbeatIfDue();
     void sendConfigRequest();
     void sendToRadio(const meshtastic::ToRadio &message);
@@ -52,10 +54,11 @@ private:
     std::string host_;
     std::uint16_t port_;
     std::uint8_t channelIndex_;
+    std::mt19937 packetIdGenerator_;
+    std::mutex packetIdMutex_;
     int socket_{-1};
     std::atomic<std::uint32_t> myNodeNumber_{0};
     std::atomic<bool> hasMyNodeNumber_{false};
-    std::atomic<std::uint32_t> nextPacketId_{1};
     std::chrono::steady_clock::time_point lastHeartbeatTime_{};
     std::uint32_t nextHeartbeatNonce_{1};
     std::mutex writeMutex_;
