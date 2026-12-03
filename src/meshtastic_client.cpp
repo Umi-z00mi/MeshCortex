@@ -245,6 +245,9 @@ bool MeshtasticClient::readFrame(
 void MeshtasticClient::handleFrame(const std::string &payload,
                                    const ReceiveHandler &handler)
 {
+    logDebug("Received Meshtastic TCP frame (" +
+             std::to_string(payload.size()) + " protobuf bytes)");
+
     meshtastic::FromRadio message;
     if (!message.ParseFromArray(payload.data(), static_cast<int>(payload.size())))
     {
@@ -261,6 +264,11 @@ void MeshtasticClient::handleFrame(const std::string &payload,
 
     if (message.has_packet())
     {
+        const auto &packet = message.packet();
+        logDebug("Received Meshtastic packet id=" +
+                 std::to_string(packet.id()) + " from=" +
+                 std::to_string(packet.from()) + " to=" +
+                 std::to_string(packet.to()));
         handler(message.packet(), myNodeNumber_.load());
     }
 }
@@ -277,13 +285,14 @@ void MeshtasticClient::sendHeartbeatIfDue()
     message.mutable_heartbeat()->set_nonce(nextHeartbeatNonce_++);
     sendToRadio(message);
     lastHeartbeatTime_ = now;
-    logInfo("Sent Meshtastic heartbeat");
+    logDebug("Sent Meshtastic heartbeat");
 }
 
 void MeshtasticClient::sendConfigRequest()
 {
     meshtastic::ToRadio message;
     message.set_want_config_id(1);
+    logDebug("Sending Meshtastic node configuration request");
     sendToRadio(message);
 }
 
@@ -306,6 +315,9 @@ void MeshtasticClient::sendText(const std::string &text,
     auto *data = packet->mutable_decoded();
     data->set_portnum(meshtastic::TEXT_MESSAGE_APP);
     data->set_payload(text);
+    logDebug("Sending Meshtastic text packet to " +
+             std::to_string(destination) + " (" +
+             std::to_string(text.size()) + " text bytes)");
     sendToRadio(message);
 }
 
@@ -316,6 +328,8 @@ void MeshtasticClient::sendToRadio(const meshtastic::ToRadio &message)
     {
         throw std::runtime_error("failed to serialize Meshtastic ToRadio message");
     }
+    logDebug("Sending Meshtastic TCP frame (" +
+             std::to_string(payload.size()) + " protobuf bytes)");
     writeFrame(payload);
 }
 

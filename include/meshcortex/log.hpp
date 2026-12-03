@@ -26,6 +26,11 @@ inline void logInfo(const std::string &message)
     log("INFO", message);
 }
 
+inline void logDebug(const std::string &message)
+{
+    log("DEBUG", message);
+}
+
 inline void logWarning(const std::string &message)
 {
     log("WARN", message);

@@ -59,6 +59,8 @@ The service runs MeshCortex in the foreground, restarts it after failures, and
 expects `meshtasticd` on TCP port 4403 and Ollama on port 11434 by default.
 MeshCortex sends a Meshtastic heartbeat every five minutes to prevent
 `meshtasticd` from closing an inactive TCP API connection.
+Debug logs report Meshtastic frame and packet activity, Ollama request timing,
+and response sending progress. Prompt and response contents are not logged.
 The default systemd stop timeout is 200 seconds; increase it if you raise
 `ollama_timeout_seconds` or tune response length and packet delay to allow
 multi-packet replies to finish during shutdown.

@@ -31,6 +31,7 @@ void ResponseSender::start()
     {
         return;
     }
+    logDebug("Starting Meshtastic response sender");
     thread_ = std::thread(&ResponseSender::sendLoop, this);
 }
 
@@ -41,6 +42,7 @@ void ResponseSender::stop()
     {
         thread_.join();
     }
+    logDebug("Meshtastic response sender stopped");
 }
 
 void ResponseSender::sendLoop()
@@ -48,6 +50,8 @@ void ResponseSender::sendLoop()
     AIResponse response{};
     while (responses_.pop(response))
     {
+        logDebug("Dequeued AI response (" +
+                 std::to_string(response.text.size()) + " text bytes)");
         try
         {
             sendResponse(response);
@@ -70,6 +74,8 @@ void ResponseSender::sendResponse(const AIResponse &response)
         return;
     }
 
+    logDebug("Sending AI response as " + std::to_string(chunks.size()) +
+             " packet(s)");
     for (std::size_t index = 0; index < chunks.size(); ++index)
     {
         std::string text = chunks[index];
@@ -78,9 +84,12 @@ void ResponseSender::sendResponse(const AIResponse &response)
             text = "[" + std::to_string(index + 1) + "/" +
                    std::to_string(chunks.size()) + "] " + text;
         }
+        logDebug("Sending response packet " + std::to_string(index + 1) +
+                 "/" + std::to_string(chunks.size()) + " (" +
+                 std::to_string(text.size()) + " text bytes)");
         meshtastic_.sendText(text, response.destination);
-        logInfo("Sent response packet " + std::to_string(index + 1) + "/" +
-                std::to_string(chunks.size()));
+        logDebug("Sent response packet " + std::to_string(index + 1) + "/" +
+                 std::to_string(chunks.size()));
 
         if (index + 1 < chunks.size() && packetDelayMs_ > 0)
         {

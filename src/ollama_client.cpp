@@ -2,6 +2,7 @@
 
 #include <curl/curl.h>
 
+#include <chrono>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -9,6 +10,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "meshcortex/log.hpp"
 #include "meshcortex/text_utils.hpp"
 
 namespace meshcortex
@@ -66,6 +68,10 @@ OllamaClient::OllamaClient(std::string url,
 
 std::string OllamaClient::generate(const std::string &prompt) const
 {
+    const auto requestStarted = std::chrono::steady_clock::now();
+    logDebug("Starting Ollama request for model '" + model_ + "' (" +
+             std::to_string(prompt.size()) + " prompt bytes)");
+
     static CurlRuntime runtime;
     (void)runtime;
 
@@ -140,6 +146,12 @@ std::string OllamaClient::generate(const std::string &prompt) const
         throw std::runtime_error("Ollama returned HTTP status " +
                                  std::to_string(statusCode));
     }
+    const auto elapsedMilliseconds =
+        std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - requestStarted)
+            .count();
+    logDebug("Ollama returned HTTP " + std::to_string(statusCode) + " in " +
+             std::to_string(elapsedMilliseconds) + " ms");
 
     nlohmann::json response;
     try
@@ -169,6 +181,8 @@ std::string OllamaClient::generate(const std::string &prompt) const
     {
         throw std::runtime_error("Ollama response limit is too small for its text");
     }
+    logDebug("Ollama response parsed (" + std::to_string(answer.size()) +
+             " text bytes)");
     return answer;
 }
 

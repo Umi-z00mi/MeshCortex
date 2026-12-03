@@ -41,7 +41,8 @@ flowchart LR
 - **MeshtasticClient** connects to `meshtasticd` over the TCP client API,
   handles four-byte stream framing and Protobuf serialization, requests node
   configuration, sends a heartbeat every five minutes to keep the TCP API
-  connection active, and exposes decoded packets to the application.
+  connection active, exposes decoded packets to the application, and logs
+  protocol activity at debug level.
 - **MessageRouter** filters non-text messages and this node's own messages.
   It accepts private text messages and channel text messages on the configured
   channel when they begin with the trigger word.
@@ -53,10 +54,12 @@ flowchart LR
   outbound queue. Ollama errors are logged and produce a short unavailable
   response.
 - **OllamaClient** makes requests to the configured Ollama API and handles
-  response parsing and request timeouts using libcurl and nlohmann/json.
+  response parsing and request timeouts using libcurl and nlohmann/json. It logs
+  request timing and response sizes without logging prompt or response content.
 - **OutboundQueue** buffers responses until they can be sent.
 - **ResponseSender** is the single component that sends replies through
-  `MeshtasticClient`, splitting long replies and enforcing the packet delay.
+  `MeshtasticClient`, splitting long replies, enforcing the packet delay, and
+  logging response-send progress at debug level.
 
 ## Classes
 
