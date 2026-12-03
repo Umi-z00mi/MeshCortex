@@ -261,16 +261,54 @@ void MeshtasticClient::handleFrame(const std::string &payload,
         logInfo("Meshtastic node identity received");
     }
 
+    if (message.has_node_info())
+    {
+        const auto &nodeInfo = message.node_info();
+        std::string name;
+        if (nodeInfo.has_user())
+        {
+            name = nodeInfo.user().long_name();
+            if (name.empty())
+            {
+                name = nodeInfo.user().short_name();
+            }
+        }
+
+        std::lock_guard<std::mutex> lock(nodeNamesMutex_);
+        if (name.empty())
+        {
+            nodeNames_.erase(nodeInfo.num());
+        }
+        else
+        {
+            nodeNames_[nodeInfo.num()] = std::move(name);
+        }
+    }
+
     if (message.has_packet())
     {
         const auto &packet = message.packet();
         std::ostringstream packetLog;
         packetLog << "Received Meshtastic packet id=0x" << std::hex
-                  << packet.id() << " from=0x" << packet.from() << " to=0x"
-                  << packet.to();
+                  << packet.id() << " from=" << formatNodeNumber(packet.from())
+                  << " to=" << formatNodeNumber(packet.to());
         logDebug(packetLog.str());
         handler(message.packet(), myNodeNumber_.load());
     }
+}
+
+std::string MeshtasticClient::formatNodeNumber(std::uint32_t nodeNumber) const
+{
+    std::ostringstream formatted;
+    formatted << "0x" << std::hex << nodeNumber;
+
+    std::lock_guard<std::mutex> lock(nodeNamesMutex_);
+    const auto name = nodeNames_.find(nodeNumber);
+    if (name != nodeNames_.end())
+    {
+        formatted << " {" << name->second << "}";
+    }
+    return formatted.str();
 }
 
 void MeshtasticClient::sendHeartbeatIfDue()
@@ -315,9 +353,11 @@ void MeshtasticClient::sendText(const std::string &text,
     auto *data = packet->mutable_decoded();
     data->set_portnum(meshtastic::TEXT_MESSAGE_APP);
     data->set_payload(text);
-    logDebug("Sending Meshtastic text packet to " +
-             std::to_string(destination) + " (" +
-             std::to_string(text.size()) + " text bytes)");
+    std::ostringstream packetLog;
+    packetLog << "Sending Meshtastic text packet id=0x" << std::hex
+              << packet->id() << " to=" << formatNodeNumber(destination)
+              << " (" << std::dec << text.size() << " text bytes)";
+    logDebug(packetLog.str());
     sendToRadio(message);
 }
 

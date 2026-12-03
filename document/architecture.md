@@ -42,7 +42,9 @@ flowchart LR
   handles four-byte stream framing and Protobuf serialization, requests node
   configuration, sends a heartbeat every five minutes to keep the TCP API
   connection active, exposes decoded packets to the application, and logs
-  protocol activity at debug level.
+  protocol activity at debug level. It caches node names from node-info updates
+  for log output; node IDs are displayed in hexadecimal with long names, or
+  short names when long names are unavailable.
 - **MessageRouter** filters non-text messages and this node's own messages.
   It accepts private text messages and channel text messages on the configured
   channel when they begin with the trigger word.

@@ -7,6 +7,7 @@
 #include <functional>
 #include <mutex>
 #include <string>
+#include <unordered_map>
 
 #include "meshtastic/mesh.pb.h"
 
@@ -42,6 +43,7 @@ private:
     bool readFrame(std::string &payload,
                    const volatile std::sig_atomic_t &stopRequested);
     void handleFrame(const std::string &payload, const ReceiveHandler &handler);
+    std::string formatNodeNumber(std::uint32_t nodeNumber) const;
     void sendHeartbeatIfDue();
     void sendConfigRequest();
     void sendToRadio(const meshtastic::ToRadio &message);
@@ -57,6 +59,8 @@ private:
     std::chrono::steady_clock::time_point lastHeartbeatTime_{};
     std::uint32_t nextHeartbeatNonce_{1};
     std::mutex writeMutex_;
+    mutable std::mutex nodeNamesMutex_;
+    std::unordered_map<std::uint32_t, std::string> nodeNames_;
 };
 
 }
