@@ -63,7 +63,8 @@ Debug logs report Meshtastic frame and packet activity, Ollama request timing,
 and response sending progress. They include the user prompt sent to Ollama and
 its generated response, JSON-escaped to keep each message on one log line; the
 configured system prompt is not logged. Avoid sending sensitive content if
-these logs may be accessible to others.
+these logs may be accessible to others. MeshCortex log lines omit timestamps;
+the system journal provides them when running as a service.
 The default systemd stop timeout is 200 seconds; increase it if you raise
 `ollama_timeout_seconds` or tune response length and packet delay to allow
 multi-packet replies to finish during shutdown.
