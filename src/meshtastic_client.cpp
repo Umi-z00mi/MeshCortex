@@ -247,9 +247,6 @@ bool MeshtasticClient::readFrame(
 void MeshtasticClient::handleFrame(const std::string &payload,
                                    const ReceiveHandler &handler)
 {
-    logDebug("Received Meshtastic TCP frame (" +
-             std::to_string(payload.size()) + " protobuf bytes)");
-
     meshtastic::FromRadio message;
     if (!message.ParseFromArray(payload.data(), static_cast<int>(payload.size())))
     {
