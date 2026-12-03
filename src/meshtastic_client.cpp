@@ -7,6 +7,8 @@
 
 #include <cerrno>
 #include <cstring>
+#include <iomanip>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -265,10 +267,11 @@ void MeshtasticClient::handleFrame(const std::string &payload,
     if (message.has_packet())
     {
         const auto &packet = message.packet();
-        logDebug("Received Meshtastic packet id=" +
-                 std::to_string(packet.id()) + " from=" +
-                 std::to_string(packet.from()) + " to=" +
-                 std::to_string(packet.to()));
+        std::ostringstream packetLog;
+        packetLog << "Received Meshtastic packet id=0x" << std::hex
+                  << packet.id() << " from=0x" << packet.from() << " to=0x"
+                  << packet.to();
+        logDebug(packetLog.str());
         handler(message.packet(), myNodeNumber_.load());
     }
 }
