@@ -22,6 +22,13 @@
 namespace meshcortex
 {
 
+namespace
+{
+
+constexpr auto heartbeatInterval = std::chrono::minutes(5);
+
+}
+
 MeshtasticClient::MeshtasticClient(std::string host,
                                    std::uint16_t port,
                                    std::uint8_t channelIndex)
@@ -122,6 +129,7 @@ void MeshtasticClient::run(
     }
 
     sendConfigRequest();
+    lastHeartbeatTime_ = std::chrono::steady_clock::now();
     logInfo("Requested Meshtastic node configuration");
 
     while (stopRequested == 0)
@@ -164,6 +172,8 @@ bool MeshtasticClient::readExact(
         {
             return false;
         }
+
+        sendHeartbeatIfDue();
 
         const auto received =
             ::recv(socket_, buffer + offset, length - offset, 0);
@@ -253,6 +263,21 @@ void MeshtasticClient::handleFrame(const std::string &payload,
     {
         handler(message.packet(), myNodeNumber_.load());
     }
+}
+
+void MeshtasticClient::sendHeartbeatIfDue()
+{
+    const auto now = std::chrono::steady_clock::now();
+    if (now - lastHeartbeatTime_ < heartbeatInterval)
+    {
+        return;
+    }
+
+    meshtastic::ToRadio message;
+    message.mutable_heartbeat()->set_nonce(nextHeartbeatNonce_++);
+    sendToRadio(message);
+    lastHeartbeatTime_ = now;
+    logInfo("Sent Meshtastic heartbeat");
 }
 
 void MeshtasticClient::sendConfigRequest()

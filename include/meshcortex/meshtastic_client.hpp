@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <chrono>
 #include <csignal>
 #include <cstdint>
 #include <functional>
@@ -41,6 +42,7 @@ private:
     bool readFrame(std::string &payload,
                    const volatile std::sig_atomic_t &stopRequested);
     void handleFrame(const std::string &payload, const ReceiveHandler &handler);
+    void sendHeartbeatIfDue();
     void sendConfigRequest();
     void sendToRadio(const meshtastic::ToRadio &message);
     void writeFrame(const std::string &payload);
@@ -52,6 +54,8 @@ private:
     std::atomic<std::uint32_t> myNodeNumber_{0};
     std::atomic<bool> hasMyNodeNumber_{false};
     std::atomic<std::uint32_t> nextPacketId_{1};
+    std::chrono::steady_clock::time_point lastHeartbeatTime_{};
+    std::uint32_t nextHeartbeatNonce_{1};
     std::mutex writeMutex_;
 };
 

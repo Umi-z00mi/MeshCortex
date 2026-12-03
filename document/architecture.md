@@ -40,7 +40,8 @@ flowchart LR
   worker count, response limits, and packet delay.
 - **MeshtasticClient** connects to `meshtasticd` over the TCP client API,
   handles four-byte stream framing and Protobuf serialization, requests node
-  configuration, and exposes decoded packets to the application.
+  configuration, sends a heartbeat every five minutes to keep the TCP API
+  connection active, and exposes decoded packets to the application.
 - **MessageRouter** filters non-text messages and this node's own messages.
   It accepts private text messages and channel text messages on the configured
   channel when they begin with the trigger word.
@@ -148,7 +149,8 @@ classDiagram
 ## Message and thread flow
 
 1. `MeshtasticClient` requests the node configuration, reads framed Protobuf
-   messages, and records the local node number.
+   messages, records the local node number, and sends a heartbeat every five
+   minutes while receiving to prevent the server's idle connection timeout.
 2. The receive loop passes each mesh packet to `MessageRouter`. The router
    filters it and adds eligible requests to the bounded inbound queue; it does
    not call Ollama.
