@@ -71,6 +71,7 @@ std::string OllamaClient::generate(const std::string &prompt) const
     const auto requestStarted = std::chrono::steady_clock::now();
     logDebug("Starting Ollama request for model '" + model_ + "' (" +
              std::to_string(prompt.size()) + " prompt bytes)");
+    logDebug("Ollama user prompt: " + nlohmann::json(prompt).dump());
 
     static CurlRuntime runtime;
     (void)runtime;
@@ -183,6 +184,7 @@ std::string OllamaClient::generate(const std::string &prompt) const
     }
     logDebug("Ollama response parsed (" + std::to_string(answer.size()) +
              " text bytes)");
+    logDebug("Ollama response: " + nlohmann::json(answer).dump());
     return answer;
 }
 

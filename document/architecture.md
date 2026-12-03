@@ -55,7 +55,8 @@ flowchart LR
   response.
 - **OllamaClient** makes requests to the configured Ollama API and handles
   response parsing and request timeouts using libcurl and nlohmann/json. It logs
-  request timing and response sizes without logging prompt or response content.
+  request timing, the user prompt, and the generated response. Prompt and
+  response text is JSON-escaped in debug logs; the system prompt is not logged.
 - **OutboundQueue** buffers responses until they can be sent.
 - **ResponseSender** is the single component that sends replies through
   `MeshtasticClient`, splitting long replies, enforcing the packet delay, and
