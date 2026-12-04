@@ -103,6 +103,7 @@ add_executable(MeshCortex
     src/ollama_client.cpp
     src/response_sender.cpp
     src/statistics_collector.cpp
+    src/statistics_query.cpp
     src/worker_pool.cpp
 )
 target_include_directories(MeshCortex PRIVATE include "${SQLITE3_INCLUDE_DIR}")
@@ -160,6 +161,17 @@ if(BUILD_TESTING)
     )
     target_link_libraries(network_store_test PRIVATE "${SQLITE3_LIBRARY}")
     add_test(NAME network_store_test COMMAND network_store_test)
+
+    add_executable(statistics_query_test
+        tests/statistics_query_test.cpp
+        src/network_store.cpp
+        src/statistics_query.cpp
+    )
+    target_include_directories(statistics_query_test
+        PRIVATE include "${SQLITE3_INCLUDE_DIR}"
+    )
+    target_link_libraries(statistics_query_test PRIVATE "${SQLITE3_LIBRARY}")
+    add_test(NAME statistics_query_test COMMAND statistics_query_test)
 endif()
 
 include(GNUInstallDirs)

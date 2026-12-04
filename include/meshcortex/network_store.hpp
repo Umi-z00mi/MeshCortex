@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <mutex>
 #include <string>
 
 struct sqlite3;
@@ -68,6 +69,8 @@ public:
     std::uint64_t textMessageCount(std::uint32_t channel,
                                    std::int64_t since) const;
     LatestPosition latestPosition(std::uint32_t nodeId) const;
+    bool resolveNodeName(const std::string &name,
+                         std::uint32_t &nodeId) const;
 
 private:
     void execute(const std::string &sql);
@@ -75,6 +78,7 @@ private:
 
     std::string databasePath_;
     sqlite3 *database_{nullptr};
+    mutable std::mutex mutex_;
 };
 
 }

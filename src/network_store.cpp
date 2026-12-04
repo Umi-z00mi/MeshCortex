@@ -132,6 +132,7 @@ void NetworkStore::upsertNode(std::uint32_t nodeId,
                               const std::string &shortName,
                               std::int64_t observedAt)
 {
+    std::lock_guard<std::mutex> lock(mutex_);
     sqlite3_stmt *statement = nullptr;
     const char *sql =
         "INSERT INTO nodes(node_id,long_name,short_name,"
@@ -171,6 +172,7 @@ void NetworkStore::recordPacket(std::uint32_t packetId,
                                 std::uint32_t hopLimit,
                                 std::int64_t observedAt)
 {
+    std::lock_guard<std::mutex> lock(mutex_);
     sqlite3_stmt *statement = nullptr;
     const char *sql =
         "INSERT INTO packet_events(packet_id,from_node_id,to_node_id,"
@@ -204,6 +206,7 @@ void NetworkStore::recordTextMessage(std::uint32_t fromNodeId,
                                      std::uint32_t portnum,
                                      std::int64_t observedAt)
 {
+    std::lock_guard<std::mutex> lock(mutex_);
     sqlite3_stmt *statement = nullptr;
     const char *sql =
         "INSERT INTO text_messages(from_node_id,channel,byte_length,"
@@ -229,6 +232,7 @@ void NetworkStore::recordTextMessage(std::uint32_t fromNodeId,
 
 void NetworkStore::recordPosition(const PositionObservation &observation)
 {
+    std::lock_guard<std::mutex> lock(mutex_);
     sqlite3_stmt *statement = nullptr;
     const char *sql =
         "INSERT INTO position_events(node_id,latitude,longitude,altitude,"
@@ -258,6 +262,7 @@ void NetworkStore::recordTelemetry(std::uint32_t nodeId,
                                    const std::string &unit,
                                    std::int64_t observedAt)
 {
+    std::lock_guard<std::mutex> lock(mutex_);
     sqlite3_stmt *statement = nullptr;
     const char *sql =
         "INSERT INTO telemetry(node_id,telemetry_type,value,unit,observed_at)"
@@ -285,6 +290,11 @@ void NetworkStore::recordTelemetry(std::uint32_t nodeId,
 
 std::uint64_t NetworkStore::activeNodeCount(std::int64_t since) const
 {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (database_ == nullptr)
+    {
+        throw std::runtime_error("statistics database is not open");
+    }
     sqlite3_stmt *statement = nullptr;
     const char *sql =
         "SELECT COUNT(DISTINCT from_node_id) FROM packet_events "
@@ -307,6 +317,11 @@ std::uint64_t NetworkStore::activeNodeCount(std::int64_t since) const
 std::uint64_t NetworkStore::textMessageCount(std::uint32_t channel,
                                               std::int64_t since) const
 {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (database_ == nullptr)
+    {
+        throw std::runtime_error("statistics database is not open");
+    }
     sqlite3_stmt *statement = nullptr;
     const char *sql =
         "SELECT COUNT(*) FROM text_messages "
@@ -329,6 +344,11 @@ std::uint64_t NetworkStore::textMessageCount(std::uint32_t channel,
 
 LatestPosition NetworkStore::latestPosition(std::uint32_t nodeId) const
 {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (database_ == nullptr)
+    {
+        throw std::runtime_error("statistics database is not open");
+    }
     sqlite3_stmt *statement = nullptr;
     const char *sql =
         "SELECT latitude,longitude,altitude,observed_at "
@@ -353,8 +373,41 @@ LatestPosition NetworkStore::latestPosition(std::uint32_t nodeId) const
     return result;
 }
 
+bool NetworkStore::resolveNodeName(const std::string &name,
+                                   std::uint32_t &nodeId) const
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (database_ == nullptr)
+    {
+        throw std::runtime_error("statistics database is not open");
+    }
+    sqlite3_stmt *statement = nullptr;
+    const char *sql =
+        "SELECT node_id FROM nodes "
+        "WHERE lower(long_name)=lower(?) OR lower(short_name)=lower(?) "
+        "LIMIT 1";
+    if (sqlite3_prepare_v2(database_, sql, -1, &statement, nullptr) != SQLITE_OK)
+    {
+        throw std::runtime_error("cannot prepare node name query: " +
+                                 sqliteError(database_));
+    }
+    sqlite3_bind_text(statement, 1, name.c_str(),
+                      static_cast<int>(name.size()), SQLITE_TRANSIENT);
+    sqlite3_bind_text(statement, 2, name.c_str(),
+                      static_cast<int>(name.size()), SQLITE_TRANSIENT);
+    bool found = false;
+    if (sqlite3_step(statement) == SQLITE_ROW)
+    {
+        nodeId = static_cast<std::uint32_t>(sqlite3_column_int64(statement, 0));
+        found = true;
+    }
+    sqlite3_finalize(statement);
+    return found;
+}
+
 void NetworkStore::cleanup(std::int64_t olderThan)
 {
+    std::lock_guard<std::mutex> lock(mutex_);
     char sql[512];
     std::snprintf(sql, sizeof(sql),
                   "DELETE FROM packet_events WHERE observed_at<%lld;"

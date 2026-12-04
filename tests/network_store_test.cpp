@@ -59,7 +59,7 @@ int main()
                     position.longitude < 23.33,
                 "latest position should return stored coordinates");
 
-        store.cleanup(150);
+        store.cleanup(250);
         require(store.textMessageCount(0, 0) == 1,
                 "retention cleanup should remove old text messages");
 

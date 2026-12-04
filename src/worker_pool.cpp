@@ -1,19 +1,25 @@
 #include "meshcortex/worker_pool.hpp"
 
+#include <chrono>
 #include <stdexcept>
 #include <string>
 
 #include "meshcortex/log.hpp"
+#include "meshcortex/statistics_query.hpp"
 
 namespace meshcortex
 {
 
 WorkerPool::WorkerPool(MessageQueue<AIRequest> &requests,
                        MessageQueue<AIResponse> &responses,
-                       const OllamaClient &ollama)
+                       const OllamaClient &ollama,
+                       const NetworkStore *networkStore,
+                       bool statisticsEnabled)
     : requests_(requests),
       responses_(responses),
-      ollama_(ollama)
+      ollama_(ollama),
+      networkStore_(networkStore),
+      statisticsEnabled_(statisticsEnabled)
 {
 }
 
@@ -76,7 +82,31 @@ void WorkerPool::workerLoop()
         AIResponse response{request.destination, {}};
         try
         {
-            response.text = ollama_.generate(request.prompt);
+            std::string prompt = request.prompt;
+            if (statisticsEnabled_ && networkStore_ != nullptr)
+            {
+                try
+                {
+                    StatisticsQuery query(*networkStore_);
+                    const auto now = std::chrono::duration_cast<
+                                         std::chrono::seconds>(
+                                         std::chrono::system_clock::now()
+                                             .time_since_epoch())
+                                         .count();
+                    const auto facts = query.buildFacts(request.prompt, now);
+                    if (facts)
+                    {
+                        prompt = *facts;
+                        logDebug("Attached verified network statistics to Ollama prompt");
+                    }
+                }
+                catch (const std::exception &error)
+                {
+                    logWarning(std::string("Network statistics query failed: ") +
+                               error.what());
+                }
+            }
+            response.text = ollama_.generate(prompt);
         }
         catch (const std::exception &error)
         {

@@ -5,8 +5,9 @@
 The storage foundation is implemented: SQLite configuration, the event tables,
 bounded collection queue, node and packet collection, position and telemetry
 collection hooks, startup retention cleanup, and systemd storage paths. Query
-intent parsing and direct bot integration remain separate implementation
-phases.
+intent parsing and direct bot integration are implemented for the MVP intents:
+active nodes for 24 hours, text-message counts by channel for today, and latest
+known position by node name.
 
 ## Goal
 

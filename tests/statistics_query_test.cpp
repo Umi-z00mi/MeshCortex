@@ -1,0 +1,92 @@
+#include "meshcortex/network_store.hpp"
+#include "meshcortex/statistics_query.hpp"
+
+#include <cstdio>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+
+namespace
+{
+
+constexpr const char *databasePath = "statistics-query-test.sqlite3";
+
+void require(bool condition, const std::string &message)
+{
+    if (!condition)
+    {
+        throw std::runtime_error(message);
+    }
+}
+
+}
+
+int main()
+{
+    std::remove(databasePath);
+    std::remove((std::string(databasePath) + "-wal").c_str());
+    std::remove((std::string(databasePath) + "-shm").c_str());
+
+    try
+    {
+        meshcortex::NetworkStore store(databasePath);
+        store.open();
+
+        const std::int64_t now = 1704067500;
+        store.upsertNode(0xfbafd26, "UmiZoomi", "Umi", now);
+        store.recordPacket(1, 0xdd3adafc, 0xffffffff, 0,
+                           -80, 9.0f, 3, now - 3600);
+        store.recordPacket(2, 0xfbafd26, 0xdd3adafc, 0,
+                           -95, 4.0f, 2, now - 1800);
+        store.recordTextMessage(0xfbafd26, 0, 84, 1, now - 100);
+        store.recordPosition({
+            0xfbafd26,
+            42.6977,
+            23.3219,
+            550,
+            now - 100});
+
+        meshcortex::StatisticsQuery query(store);
+
+        const auto active =
+            query.buildFacts("How many nodes were active in the last 24 hours?",
+                             now);
+        require(active &&
+                    active->find("active_nodes: 2") != std::string::npos,
+                "24-hour active node intent should return two nodes");
+
+        const auto channel =
+            query.buildFacts("How many messages were in channel 0 today?",
+                             now);
+        require(channel &&
+                    channel->find("channel: 0") != std::string::npos &&
+                    channel->find("message_count: 1") != std::string::npos,
+                "channel intent should return today's message count");
+
+        const auto position =
+            query.buildFacts("Where is UmiZoomi?", now);
+        require(position &&
+                    position->find("latitude: 42.6977") != std::string::npos &&
+                    position->find("longitude: 23.3219") != std::string::npos,
+                "position intent should return the latest stored coordinates");
+
+        const auto unknown =
+            query.buildFacts("Tell me a general mesh joke", now);
+        require(!unknown,
+                "unsupported prompts should fall back to normal Ollama handling");
+
+        store.close();
+        std::remove(databasePath);
+        std::remove((std::string(databasePath) + "-wal").c_str());
+        std::remove((std::string(databasePath) + "-shm").c_str());
+    }
+    catch (const std::exception &error)
+    {
+        std::remove(databasePath);
+        std::remove((std::string(databasePath) + "-wal").c_str());
+        std::remove((std::string(databasePath) + "-shm").c_str());
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+    return 0;
+}
