@@ -10,7 +10,7 @@ Install the build dependencies:
 ```bash
 sudo apt update
 sudo apt install build-essential cmake git protobuf-compiler libprotobuf-dev \
-  libcurl4-openssl-dev nlohmann-json3-dev
+  libcurl4-openssl-dev nlohmann-json3-dev libsqlite3-dev
 ```
 
 Configure and build. CMake downloads the pinned Meshtastic protobuf

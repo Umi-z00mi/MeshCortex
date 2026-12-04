@@ -1,5 +1,13 @@
 # Network Statistics Architecture and Development Plan
 
+## Implementation status
+
+The storage foundation is implemented: SQLite configuration, the event tables,
+bounded collection queue, node and packet collection, position and telemetry
+collection hooks, startup retention cleanup, and systemd storage paths. Query
+intent parsing and direct bot integration remain separate implementation
+phases.
+
 ## Goal
 
 Add local mesh-network statistics that can be used by MeshCortex to answer

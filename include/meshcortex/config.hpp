@@ -25,6 +25,10 @@ struct Config
     std::size_t maxPacketSize{180};
     std::uint32_t packetDelayMs{3000};
     long ollamaTimeoutSeconds{180};
+    bool statisticsEnabled{true};
+    std::string statisticsDatabase{"/var/lib/meshcortex/statistics.sqlite3"};
+    std::size_t statisticsRetentionDays{30};
+    std::size_t statisticsEventQueueSize{1000};
 
     static Config load(const std::string &path);
     void validate() const;

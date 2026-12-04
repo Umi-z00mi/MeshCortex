@@ -134,6 +134,15 @@ void MeshtasticClient::run(
     const ReceiveHandler &handler,
     const volatile std::sig_atomic_t &stopRequested)
 {
+    NodeInfoHandler nodeInfoHandler;
+    run(handler, nodeInfoHandler, stopRequested);
+}
+
+void MeshtasticClient::run(
+    const ReceiveHandler &handler,
+    const NodeInfoHandler &nodeInfoHandler,
+    const volatile std::sig_atomic_t &stopRequested)
+{
     if (socket_ < 0)
     {
         throw std::runtime_error("Meshtastic client is not connected");
@@ -154,7 +163,60 @@ void MeshtasticClient::run(
         {
             continue;
         }
-        handleFrame(payload, handler);
+        meshtastic::FromRadio message;
+        if (!message.ParseFromArray(payload.data(),
+                                    static_cast<int>(payload.size())))
+        {
+            logWarning("Discarded invalid Meshtastic protobuf frame");
+            continue;
+        }
+
+        if (message.has_my_info())
+        {
+            myNodeNumber_.store(message.my_info().my_node_num());
+            hasMyNodeNumber_.store(true);
+            logInfo("Meshtastic node identity received");
+        }
+
+        if (message.has_node_info())
+        {
+            const auto &nodeInfo = message.node_info();
+            if (nodeInfoHandler)
+            {
+                nodeInfoHandler(nodeInfo);
+            }
+
+            std::string name;
+            if (nodeInfo.has_user())
+            {
+                name = nodeInfo.user().long_name();
+                if (name.empty())
+                {
+                    name = nodeInfo.user().short_name();
+                }
+            }
+
+            std::lock_guard<std::mutex> lock(nodeNamesMutex_);
+            if (name.empty())
+            {
+                nodeNames_.erase(nodeInfo.num());
+            }
+            else
+            {
+                nodeNames_[nodeInfo.num()] = std::move(name);
+            }
+        }
+
+        if (message.has_packet())
+        {
+            const auto &packet = message.packet();
+            std::ostringstream packetLog;
+            packetLog << "Received Meshtastic packet id=0x" << std::hex
+                      << packet.id() << " from=" << formatNodeNumber(packet.from())
+                      << " to=" << formatNodeNumber(packet.to());
+            logDebug(packetLog.str());
+            handler(packet, myNodeNumber_.load());
+        }
     }
 }
 
@@ -251,59 +313,6 @@ bool MeshtasticClient::readFrame(
 
     payload.resize(length);
     return readExact(payload.data(), payload.size(), stopRequested);
-}
-
-void MeshtasticClient::handleFrame(const std::string &payload,
-                                   const ReceiveHandler &handler)
-{
-    meshtastic::FromRadio message;
-    if (!message.ParseFromArray(payload.data(), static_cast<int>(payload.size())))
-    {
-        logWarning("Discarded invalid Meshtastic protobuf frame");
-        return;
-    }
-
-    if (message.has_my_info())
-    {
-        myNodeNumber_.store(message.my_info().my_node_num());
-        hasMyNodeNumber_.store(true);
-        logInfo("Meshtastic node identity received");
-    }
-
-    if (message.has_node_info())
-    {
-        const auto &nodeInfo = message.node_info();
-        std::string name;
-        if (nodeInfo.has_user())
-        {
-            name = nodeInfo.user().long_name();
-            if (name.empty())
-            {
-                name = nodeInfo.user().short_name();
-            }
-        }
-
-        std::lock_guard<std::mutex> lock(nodeNamesMutex_);
-        if (name.empty())
-        {
-            nodeNames_.erase(nodeInfo.num());
-        }
-        else
-        {
-            nodeNames_[nodeInfo.num()] = std::move(name);
-        }
-    }
-
-    if (message.has_packet())
-    {
-        const auto &packet = message.packet();
-        std::ostringstream packetLog;
-        packetLog << "Received Meshtastic packet id=0x" << std::hex
-                  << packet.id() << " from=" << formatNodeNumber(packet.from())
-                  << " to=" << formatNodeNumber(packet.to());
-        logDebug(packetLog.str());
-        handler(message.packet(), myNodeNumber_.load());
-    }
 }
 
 std::string MeshtasticClient::formatNodeNumber(std::uint32_t nodeNumber) const

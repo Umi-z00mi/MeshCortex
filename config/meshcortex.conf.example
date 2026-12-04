@@ -19,3 +19,9 @@ max_response_length=150
 max_packet_size=180
 packet_delay_ms=3000
 ollama_timeout_seconds=180
+
+# Local network statistics storage
+statistics_enabled=true
+statistics_database=/var/lib/meshcortex/statistics.sqlite3
+statistics_retention_days=30
+statistics_event_queue_size=1000

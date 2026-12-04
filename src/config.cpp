@@ -65,6 +65,22 @@ std::size_t parseSize(const std::string &value,
     return static_cast<std::size_t>(parsed);
 }
 
+bool parseBoolean(const std::string &value,
+                  const std::string &key,
+                  std::size_t lineNumber)
+{
+    if (value == "true")
+    {
+        return true;
+    }
+    if (value == "false")
+    {
+        return false;
+    }
+    throw std::runtime_error("invalid boolean value for '" + key +
+                             "' at line " + std::to_string(lineNumber));
+}
+
 }
 
 Config Config::load(const std::string &path)
@@ -185,6 +201,25 @@ Config Config::load(const std::string &path)
             }
             config.ollamaTimeoutSeconds = static_cast<long>(timeout);
         }
+        else if (key == "statistics_enabled")
+        {
+            config.statisticsEnabled =
+                parseBoolean(value, key, lineNumber);
+        }
+        else if (key == "statistics_database")
+        {
+            config.statisticsDatabase = value;
+        }
+        else if (key == "statistics_retention_days")
+        {
+            config.statisticsRetentionDays =
+                parseSize(value, key, lineNumber);
+        }
+        else if (key == "statistics_event_queue_size")
+        {
+            config.statisticsEventQueueSize =
+                parseSize(value, key, lineNumber);
+        }
         else
         {
             throw std::runtime_error("unknown config key '" + key +
@@ -240,6 +275,13 @@ void Config::validate() const
     if (ollamaTimeoutSeconds <= 0 || ollamaTimeoutSeconds > 3600)
     {
         throw std::runtime_error("ollama_timeout_seconds must be in the range 1..3600");
+    }
+    if (statisticsDatabase.empty() || statisticsRetentionDays == 0 ||
+        statisticsRetentionDays > 3650 ||
+        statisticsEventQueueSize == 0 ||
+        statisticsEventQueueSize > 100000)
+    {
+        throw std::runtime_error("statistics settings are invalid");
     }
 }
 

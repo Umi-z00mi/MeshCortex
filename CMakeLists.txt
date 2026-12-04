@@ -16,6 +16,11 @@ find_package(Protobuf 3.12 REQUIRED)
 find_package(CURL 7.68 REQUIRED)
 find_package(nlohmann_json 3.9 REQUIRED)
 find_package(Threads REQUIRED)
+find_path(SQLITE3_INCLUDE_DIR NAMES sqlite3.h)
+find_library(SQLITE3_LIBRARY NAMES sqlite3)
+if(NOT SQLITE3_INCLUDE_DIR OR NOT SQLITE3_LIBRARY)
+    message(FATAL_ERROR "SQLite 3 development files are required")
+endif()
 
 include(FetchContent)
 FetchContent_Declare(
@@ -94,11 +99,13 @@ add_executable(MeshCortex
     src/main.cpp
     src/message_router.cpp
     src/meshtastic_client.cpp
+    src/network_store.cpp
     src/ollama_client.cpp
     src/response_sender.cpp
+    src/statistics_collector.cpp
     src/worker_pool.cpp
 )
-target_include_directories(MeshCortex PRIVATE include)
+target_include_directories(MeshCortex PRIVATE include "${SQLITE3_INCLUDE_DIR}")
 target_compile_definitions(MeshCortex
     PRIVATE MESH_CORTEX_VERSION="${PROJECT_VERSION}"
 )
@@ -107,6 +114,7 @@ target_link_libraries(MeshCortex
         meshcortex_meshtastic_proto
         CURL::libcurl
         nlohmann_json::nlohmann_json
+        "${SQLITE3_LIBRARY}"
         Threads::Threads
 )
 
@@ -143,6 +151,15 @@ if(BUILD_TESTING)
     add_executable(text_utils_test tests/text_utils_test.cpp)
     target_include_directories(text_utils_test PRIVATE include)
     add_test(NAME text_utils_test COMMAND text_utils_test)
+
+    add_executable(network_store_test tests/network_store_test.cpp
+        src/network_store.cpp
+    )
+    target_include_directories(network_store_test
+        PRIVATE include "${SQLITE3_INCLUDE_DIR}"
+    )
+    target_link_libraries(network_store_test PRIVATE "${SQLITE3_LIBRARY}")
+    add_test(NAME network_store_test COMMAND network_store_test)
 endif()
 
 include(GNUInstallDirs)
@@ -151,5 +168,7 @@ install(FILES config/meshcortex.conf.example
         DESTINATION "${CMAKE_INSTALL_DATADIR}/meshcortex")
 install(FILES LICENSE README.md document/FOSS-components.md
         DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/meshcortex")
+install(FILES document/architecture.md document/network-statistics.md
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/meshcortex/document")
 install(FILES deploy/systemd/meshcortex.service
         DESTINATION "${CMAKE_INSTALL_LIBDIR}/systemd/system")

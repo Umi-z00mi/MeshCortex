@@ -20,6 +20,8 @@ class MeshtasticClient
 public:
     using ReceiveHandler =
         std::function<void(const meshtastic::MeshPacket &, std::uint32_t)>;
+    using NodeInfoHandler =
+        std::function<void(const meshtastic::NodeInfo &)>;
 
     MeshtasticClient(std::string host,
                      std::uint16_t port,
@@ -32,6 +34,9 @@ public:
     void connect();
     void run(const ReceiveHandler &handler,
              const volatile std::sig_atomic_t &stopRequested);
+    void run(const ReceiveHandler &handler,
+             const NodeInfoHandler &nodeInfoHandler,
+             const volatile std::sig_atomic_t &stopRequested);
     void sendText(const std::string &text, std::uint32_t destination);
     void close();
 
@@ -43,7 +48,6 @@ private:
                    const volatile std::sig_atomic_t &stopRequested);
     bool readFrame(std::string &payload,
                    const volatile std::sig_atomic_t &stopRequested);
-    void handleFrame(const std::string &payload, const ReceiveHandler &handler);
     std::string formatNodeNumber(std::uint32_t nodeNumber) const;
     std::uint32_t nextPacketId();
     void sendHeartbeatIfDue();

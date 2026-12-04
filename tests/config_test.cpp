@@ -87,6 +87,18 @@ int main()
         }
         require(rejectedOversizedPacket,
                 "packet text limit should leave room for the protobuf envelope");
+
+        writeConfig("statistics_enabled=true\n"
+                    "statistics_database=/tmp/meshcortex.sqlite3\n"
+                    "statistics_retention_days=45\n"
+                    "statistics_event_queue_size=500\n");
+        const auto statisticsConfig = meshcortex::Config::load(configPath);
+        require(statisticsConfig.statisticsEnabled &&
+                    statisticsConfig.statisticsDatabase ==
+                        "/tmp/meshcortex.sqlite3" &&
+                    statisticsConfig.statisticsRetentionDays == 45 &&
+                    statisticsConfig.statisticsEventQueueSize == 500,
+                "statistics settings should override defaults");
         std::remove(configPath);
     }
     catch (const std::exception &error)

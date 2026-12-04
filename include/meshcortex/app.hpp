@@ -7,8 +7,10 @@
 #include "meshcortex/message_queue.hpp"
 #include "meshcortex/message_router.hpp"
 #include "meshcortex/meshtastic_client.hpp"
+#include "meshcortex/network_store.hpp"
 #include "meshcortex/ollama_client.hpp"
 #include "meshcortex/response_sender.hpp"
+#include "meshcortex/statistics_collector.hpp"
 #include "meshcortex/worker_pool.hpp"
 
 namespace meshcortex
@@ -27,10 +29,13 @@ private:
     MessageQueue<AIRequest> requests_;
     MessageQueue<AIResponse> responses_;
     MeshtasticClient meshtastic_;
+    NetworkStore networkStore_;
+    StatisticsCollector statisticsCollector_;
     MessageRouter router_;
     OllamaClient ollama_;
     WorkerPool workers_;
     ResponseSender responseSender_;
+    bool statisticsActive_{false};
 };
 
 }
