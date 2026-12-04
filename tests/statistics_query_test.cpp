@@ -55,6 +55,15 @@ int main()
                     active->find("active_nodes: 2") != std::string::npos,
                 "24-hour active node intent should return two nodes");
 
+        const auto russianAvailable =
+            query.buildFacts("Какие узлы доступны?", now);
+        require(russianAvailable &&
+                    russianAvailable->find("active_nodes: 2") !=
+                        std::string::npos &&
+                    russianAvailable->find("do not invent") !=
+                        std::string::npos,
+                "available-node intent should use verified 24-hour facts");
+
         const auto channel =
             query.buildFacts("How many messages were in channel 0 today?",
                              now);

@@ -128,12 +128,19 @@ std::optional<std::string> StatisticsQuery::buildFacts(
 {
     const std::string lower = lowerAscii(prompt);
 
-    const bool active24 =
-        (contains(lower, "24") &&
-         (contains(lower, "node") || contains(lower, "узл") ||
-          contains(lower, "актив")) &&
-         (contains(lower, "hour") || contains(lower, "час") ||
-          contains(lower, "last") || contains(lower, "послед")));
+    const bool active24Explicit =
+        contains(lower, "24") &&
+        (contains(lower, "node") || contains(lower, "узл") ||
+         contains(lower, "актив")) &&
+        (contains(lower, "hour") || contains(lower, "час") ||
+         contains(lower, "last") || contains(lower, "послед"));
+    const bool activeAvailable =
+        (contains(lower, "node") || contains(lower, "узл")) &&
+         (contains(lower, "available") || contains(lower, "online") ||
+           contains(lower, "active") || contains(lower, "достъп") ||
+           contains(lower, "дост") || contains(lower, "налич") ||
+           contains(lower, "актив"));
+    const bool active24 = active24Explicit || activeAvailable;
     if (active24)
     {
         const auto count = store_.activeNodeCount(now - 24 * 60 * 60);
@@ -142,6 +149,8 @@ std::optional<std::string> StatisticsQuery::buildFacts(
               << "- window: last 24 hours\n"
               << "- active_nodes: " << count << "\n"
               << "- source: local MeshCortex database\n"
+              << "- instruction: answer with only this count; do not invent or "
+                 "list node names\n"
               << "Question: " << prompt;
         return facts.str();
     }

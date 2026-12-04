@@ -78,6 +78,8 @@ See [network statistics architecture and development plan](document/network-stat
 for the planned mesh telemetry and statistics extension.
 The initial statistics implementation answers active-node, channel-message, and
 latest-position questions from local SQLite facts.
+Recognized active-node questions include "How many nodes", "Which nodes are
+available", and the same intent in Bulgarian and Russian.
 The `max_packet_size` setting limits UTF-8 text bytes per radio packet and is
 capped at 479 bytes to leave room for the Protobuf envelope in a Meshtastic
 frame.

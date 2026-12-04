@@ -7,7 +7,9 @@ bounded collection queue, node and packet collection, position and telemetry
 collection hooks, startup retention cleanup, and systemd storage paths. Query
 intent parsing and direct bot integration are implemented for the MVP intents:
 active nodes for 24 hours, text-message counts by channel for today, and latest
-known position by node name.
+known position by node name. Active-node questions are also recognized in
+English, Bulgarian, and Russian and include a strict instruction not to invent
+node names.
 
 ## Goal
 
