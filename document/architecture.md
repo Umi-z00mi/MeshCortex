@@ -169,6 +169,21 @@ classDiagram
 Ollama requests have a finite timeout. Queue pushes are non-blocking; when a
 queue is full, the request or response is dropped and a warning is logged.
 
+## Network statistics extension
+
+Network statistics are a separate domain planned as an extension to the current
+daemon. A `StatisticsCollector` receives Meshtastic packets and node database
+updates, a bounded local store persists events, and a `StatisticsQuery` service
+answers questions using facts from the persisted data.
+
+The first implementation will support active-node counts, channel-message
+counts, and recent telemetry summaries. Weather and air-quality sensors will be
+added after the core event model is stable.
+
+See [Network statistics architecture and development plan](network-statistics.md)
+for the component design, data model, threading, configuration, security,
+retention, and staged implementation plan.
+
 ## Daemon lifecycle
 
 Run MeshCortex in the foreground under the included `systemd` unit. SIGINT and
