@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <mutex>
 #include <string>
+#include <vector>
 
 struct sqlite3;
 
@@ -26,6 +27,12 @@ struct LatestPosition
     double longitude{0};
     double altitude{0};
     std::int64_t observedAt{0};
+};
+
+struct ActiveNode
+{
+    std::uint32_t nodeId{0};
+    std::string name;
 };
 
 class NetworkStore
@@ -66,6 +73,7 @@ public:
                          std::int64_t observedAt);
 
     std::uint64_t activeNodeCount(std::int64_t since) const;
+    std::vector<ActiveNode> activeNodes(std::int64_t since) const;
     std::uint64_t textMessageCount(std::uint32_t channel,
                                    std::int64_t since) const;
     LatestPosition latestPosition(std::uint32_t nodeId) const;

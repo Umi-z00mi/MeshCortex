@@ -34,10 +34,13 @@ int main()
 
         const std::int64_t now = 1704067500;
         store.upsertNode(0xfbafd26, "UmiZoomi", "Umi", now);
+        store.upsertNode(0xdd3adafc, "Od.UA in Sofia", "OdUA", now);
         store.recordPacket(1, 0xdd3adafc, 0xffffffff, 0,
                            -80, 9.0f, 3, now - 3600);
         store.recordPacket(2, 0xfbafd26, 0xdd3adafc, 0,
                            -95, 4.0f, 2, now - 1800);
+        store.recordPacket(3, 0x123456, 0xffffffff, 0,
+                           -101, 2.0f, 4, now - 900);
         store.recordTextMessage(0xfbafd26, 0, 84, 1, now - 100);
         store.recordPosition({
             0xfbafd26,
@@ -52,17 +55,28 @@ int main()
             query.buildFacts("How many nodes were active in the last 24 hours?",
                              now);
         require(active &&
-                    active->find("active_nodes: 2") != std::string::npos,
-                "24-hour active node intent should return two nodes");
+                    active->find("active_nodes: 3") != std::string::npos,
+                "24-hour active node intent should return three nodes");
 
         const auto russianAvailable =
             query.buildFacts("Какие узлы доступны?", now);
         require(russianAvailable &&
-                    russianAvailable->find("active_nodes: 2") !=
+                    russianAvailable->find("active_nodes: 3") !=
                         std::string::npos &&
                     russianAvailable->find("do not invent") !=
                         std::string::npos,
                 "available-node intent should use verified 24-hour facts");
+
+        const auto activeNodeList =
+            query.buildDirectResponse("Какие узлы доступны?", now);
+        require(activeNodeList &&
+                    activeNodeList->find("UmiZoomi") != std::string::npos &&
+                    activeNodeList->find("Od.UA in Sofia") !=
+                        std::string::npos &&
+                    activeNodeList->find("0x123456") != std::string::npos &&
+                    activeNodeList->find("Node 1") == std::string::npos,
+                "available-node list should use stored names and ID fallback: " +
+                    (activeNodeList ? *activeNodeList : "no match"));
 
         const auto channel =
             query.buildFacts("How many messages were in channel 0 today?",

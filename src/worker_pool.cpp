@@ -1,6 +1,7 @@
 #include "meshcortex/worker_pool.hpp"
 
 #include <chrono>
+#include <optional>
 #include <stdexcept>
 #include <string>
 
@@ -93,11 +94,22 @@ void WorkerPool::workerLoop()
                                          std::chrono::system_clock::now()
                                              .time_since_epoch())
                                          .count();
-                    const auto facts = query.buildFacts(request.prompt, now);
-                    if (facts)
+                    const auto directResponse =
+                        query.buildDirectResponse(request.prompt, now);
+                    if (directResponse)
                     {
-                        prompt = *facts;
-                        logDebug("Attached verified network statistics to Ollama prompt");
+                        response.text = *directResponse;
+                        logDebug("Answered active-node list from verified network statistics");
+                    }
+                    else
+                    {
+                        const auto facts =
+                            query.buildFacts(request.prompt, now);
+                        if (facts)
+                        {
+                            prompt = *facts;
+                            logDebug("Attached verified network statistics to Ollama prompt");
+                        }
                     }
                 }
                 catch (const std::exception &error)
@@ -106,7 +118,10 @@ void WorkerPool::workerLoop()
                                error.what());
                 }
             }
-            response.text = ollama_.generate(prompt);
+            if (response.text.empty())
+            {
+                response.text = ollama_.generate(prompt);
+            }
         }
         catch (const std::exception &error)
         {

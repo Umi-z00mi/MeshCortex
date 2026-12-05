@@ -314,6 +314,54 @@ std::uint64_t NetworkStore::activeNodeCount(std::int64_t since) const
     return count;
 }
 
+std::vector<ActiveNode> NetworkStore::activeNodes(std::int64_t since) const
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (database_ == nullptr)
+    {
+        throw std::runtime_error("statistics database is not open");
+    }
+
+    sqlite3_stmt *statement = nullptr;
+    const char *sql =
+        "SELECT DISTINCT p.from_node_id, "
+        "COALESCE(NULLIF(n.long_name,''),NULLIF(n.short_name,'')) "
+        "FROM packet_events p LEFT JOIN nodes n ON n.node_id=p.from_node_id "
+        "WHERE p.observed_at>=? ORDER BY p.from_node_id";
+    if (sqlite3_prepare_v2(database_, sql, -1, &statement, nullptr) != SQLITE_OK)
+    {
+        throw std::runtime_error("cannot prepare active node list query: " +
+                                 sqliteError(database_));
+    }
+
+    sqlite3_bind_int64(statement, 1, since);
+    std::vector<ActiveNode> result;
+    int stepResult = SQLITE_ROW;
+    while ((stepResult = sqlite3_step(statement)) == SQLITE_ROW)
+    {
+        ActiveNode node;
+        node.nodeId =
+            static_cast<std::uint32_t>(sqlite3_column_int64(statement, 0));
+        if (sqlite3_column_type(statement, 1) != SQLITE_NULL)
+        {
+            const auto *name = reinterpret_cast<const char *>(
+                sqlite3_column_text(statement, 1));
+            if (name != nullptr)
+            {
+                node.name = name;
+            }
+        }
+        result.push_back(std::move(node));
+    }
+    sqlite3_finalize(statement);
+    if (stepResult != SQLITE_DONE)
+    {
+        throw std::runtime_error("cannot read active node list: " +
+                                 sqliteError(database_));
+    }
+    return result;
+}
+
 std::uint64_t NetworkStore::textMessageCount(std::uint32_t channel,
                                               std::int64_t since) const
 {

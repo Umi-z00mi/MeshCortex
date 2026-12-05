@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <iomanip>
 #include <sstream>
 #include <string>
 
@@ -40,6 +41,33 @@ std::string trimText(std::string text)
 bool contains(const std::string &text, const char *value)
 {
     return text.find(value) != std::string::npos;
+}
+
+std::string nodeLabel(const ActiveNode &node)
+{
+    if (!node.name.empty())
+    {
+        return node.name;
+    }
+
+    std::ostringstream label;
+    label << "0x" << std::hex << node.nodeId;
+    return label.str();
+}
+
+bool requestsActiveNodeNames(const std::string &lower)
+{
+    const bool mentionsNodes =
+        contains(lower, "node") || contains(lower, "узл") ||
+        contains(lower, "възл");
+    const bool asksAvailability =
+        contains(lower, "available") || contains(lower, "online") ||
+        contains(lower, "active") || contains(lower, "дост") ||
+        contains(lower, "налич") || contains(lower, "актив");
+    const bool asksForCount =
+        contains(lower, "how many") || contains(lower, "count") ||
+        contains(lower, "сколько") || contains(lower, "колко");
+    return mentionsNodes && asksAvailability && !asksForCount;
 }
 
 bool parseChannel(const std::string &text, std::uint32_t &channel)
@@ -120,6 +148,38 @@ std::string extractPositionName(const std::string &text)
 StatisticsQuery::StatisticsQuery(const NetworkStore &store)
     : store_(store)
 {
+}
+
+std::optional<std::string> StatisticsQuery::buildDirectResponse(
+    const std::string &prompt,
+    std::int64_t now) const
+{
+    const std::string lower = lowerAscii(prompt);
+    if (!requestsActiveNodeNames(lower))
+    {
+        return std::nullopt;
+    }
+
+    const auto nodes = store_.activeNodes(now - 24 * 60 * 60);
+    if (nodes.empty())
+    {
+        return "През последните 24 часа MeshCortex не е получил съобщения от "
+               "нито един възел.";
+    }
+
+    std::ostringstream response;
+    response << "Възли, от които MeshCortex е получил съобщения през "
+                "последните 24 часа: ";
+    for (std::size_t index = 0; index < nodes.size(); ++index)
+    {
+        if (index != 0)
+        {
+            response << ", ";
+        }
+        response << nodeLabel(nodes[index]);
+    }
+    response << ".";
+    return response.str();
 }
 
 std::optional<std::string> StatisticsQuery::buildFacts(

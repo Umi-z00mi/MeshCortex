@@ -9,7 +9,10 @@ intent parsing and direct bot integration are implemented for the MVP intents:
 active nodes for 24 hours, text-message counts by channel for today, and latest
 known position by node name. Active-node questions are also recognized in
 English, Bulgarian, and Russian and include a strict instruction not to invent
-node names.
+node names. Active-node list answers are generated directly from stored node
+names and packet observations, bypassing Ollama; unknown names are represented
+by their hexadecimal node IDs. This avoids fabricated node names in list
+responses.
 
 ## Goal
 
