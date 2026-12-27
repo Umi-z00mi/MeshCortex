@@ -56,15 +56,21 @@ void MessageRouter::handlePacket(const meshtastic::MeshPacket &packet,
         return;
     }
 
-    const auto &text = packet.decoded().payload();
+    handleText(packet.from(), packet.decoded().payload(),
+               packet.to() == myNodeNumber, packet.channel());
+}
+
+void MessageRouter::handleText(NodeAddress replyTo,
+                               const std::string &text,
+                               bool isPrivate,
+                               std::uint32_t channel)
+{
     if (text.empty())
     {
         return;
     }
-
-    const bool isPrivate = packet.to() == myNodeNumber;
     if (!isPrivate &&
-        (packet.channel() != channelIndex_ ||
+        (channel != channelIndex_ ||
          text.compare(0, triggerWord_.size(), triggerWord_) != 0))
     {
         return;
@@ -85,7 +91,7 @@ void MessageRouter::handlePacket(const meshtastic::MeshPacket &packet,
         return;
     }
 
-    if (!requests_.push(AIRequest{packet.from(), std::move(prompt)}))
+    if (!requests_.push(AIRequest{replyTo, std::move(prompt)}))
     {
         logWarning("AI request queue is full or closed; incoming message dropped");
     }

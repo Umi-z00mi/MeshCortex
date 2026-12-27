@@ -97,6 +97,7 @@ add_executable(MeshCortex
     src/app.cpp
     src/config.cpp
     src/main.cpp
+    src/meshcore_client.cpp
     src/message_router.cpp
     src/meshtastic_client.cpp
     src/network_store.cpp
@@ -142,6 +143,10 @@ if(BUILD_TESTING)
     )
     add_test(NAME message_router_test COMMAND message_router_test)
 
+    add_executable(meshcore_protocol_test tests/meshcore_protocol_test.cpp)
+    target_include_directories(meshcore_protocol_test PRIVATE include)
+    add_test(NAME meshcore_protocol_test COMMAND meshcore_protocol_test)
+
     add_executable(config_test
         tests/config_test.cpp
         src/config.cpp
@@ -181,6 +186,7 @@ install(FILES config/meshcortex.conf.example
 install(FILES LICENSE README.md document/FOSS-components.md
         DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/meshcortex")
 install(FILES document/architecture.md document/network-statistics.md
+        document/meshcore.md
         DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/meshcortex/document")
 install(FILES deploy/systemd/meshcortex.service
         DESTINATION "${CMAKE_INSTALL_LIBDIR}/systemd/system")

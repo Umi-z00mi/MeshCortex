@@ -1,6 +1,15 @@
+# Mesh network: meshtastic or meshcore
+mesh_backend=meshtastic
+
 # meshtasticd TCP connection
 meshtastic_host=127.0.0.1
 meshtastic_port=4403
+
+# MeshCore companion node TCP connection
+# With mesh_backend=meshcore also set max_packet_size=130
+meshcore_host=192.168.1.50
+meshcore_port=5000
+
 channel_index=0
 
 # Local Ollama API
@@ -20,7 +29,7 @@ max_packet_size=180
 packet_delay_ms=3000
 ollama_timeout_seconds=180
 
-# Local network statistics storage
+# Local network statistics storage (Meshtastic only)
 statistics_enabled=true
 statistics_database=/var/lib/meshcortex/statistics.sqlite3
 statistics_retention_days=30

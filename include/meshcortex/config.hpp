@@ -9,8 +9,11 @@ namespace meshcortex
 
 struct Config
 {
+    std::string meshBackend{"meshtastic"};
     std::string meshtasticHost{"127.0.0.1"};
     std::uint16_t meshtasticPort{4403};
+    std::string meshcoreHost{"127.0.0.1"};
+    std::uint16_t meshcorePort{5000};
     std::uint8_t channelIndex{0};
     std::string ollamaUrl{"http://127.0.0.1:11434/api/generate"};
     std::string ollamaModel{"gemma3:4b"};

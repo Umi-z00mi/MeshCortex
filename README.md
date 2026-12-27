@@ -1,7 +1,13 @@
 # MeshCortex
-MeshCortex is a long-running AI agent for a Meshtastic LoRa network. It receives
-messages from `meshtasticd`, sends eligible prompts to Ollama, and returns short
-AI responses over the mesh.
+MeshCortex is a long-running AI agent for Meshtastic and MeshCore LoRa
+networks. It receives messages from `meshtasticd` or a MeshCore companion node,
+sends eligible prompts to Ollama, and returns short AI responses over the mesh.
+
+## MeshCore
+
+Set `mesh_backend=meshcore` to use a MeshCore node over TCP. See
+[the MeshCore backend document](document/meshcore.md) for configuration and
+limitations. The default backend is Meshtastic.
 
 ## Build on Raspberry Pi OS
 
@@ -40,8 +46,8 @@ Copy and edit the example configuration:
 sudo cp config/meshcortex.conf.example /etc/meshcortex.conf
 ```
 
-Set the Meshtastic daemon address, Ollama model, channel, and prompt to match
-your network. Run in the foreground while testing:
+Set the mesh node address, Ollama model, channel, and prompt to match your
+network. Run in the foreground while testing:
 
 ```bash
 ./build/MeshCortex --config /etc/meshcortex.conf
@@ -56,9 +62,11 @@ sudo systemctl enable --now meshcortex
 ```
 
 The service runs MeshCortex in the foreground, restarts it after failures, and
-expects `meshtasticd` on TCP port 4403 and Ollama on port 11434 by default.
-MeshCortex sends a Meshtastic heartbeat every five minutes to prevent
-`meshtasticd` from closing an inactive TCP API connection.
+expects Ollama on port 11434 by default. With the Meshtastic backend it expects
+`meshtasticd` on TCP port 4403; the service does not start `meshtasticd`, so
+enable it separately with `sudo systemctl enable --now meshtasticd`.
+With the Meshtastic backend, MeshCortex sends a heartbeat every five minutes to
+prevent `meshtasticd` from closing an inactive TCP API connection.
 Debug logs report Meshtastic frame and packet activity, Ollama request timing,
 and response sending progress. They include the user prompt sent to Ollama and
 its generated response, JSON-escaped to keep each message on one log line; the
@@ -67,8 +75,8 @@ these logs may be accessible to others. MeshCortex log lines omit timestamps;
 the system journal provides them when running as a service. Meshtastic packet
 and node IDs in logs use hexadecimal; known node IDs include the node's long
 name, falling back to its short name.
-Outgoing packet IDs are randomly generated as non-zero 32-bit values to reduce
-collisions with packets elsewhere on the mesh.
+Outgoing Meshtastic packet IDs are randomly generated as non-zero 32-bit values
+to reduce collisions with packets elsewhere on the mesh.
 The default systemd stop timeout is 200 seconds; increase it if you raise
 `ollama_timeout_seconds` or tune response length and packet delay to allow
 multi-packet replies to finish during shutdown.
@@ -76,15 +84,15 @@ See [the architecture document](document/architecture.md) for message flow,
 queue behavior, and shutdown details.
 See [network statistics architecture and development plan](document/network-statistics.md)
 for the planned mesh telemetry and statistics extension.
-The initial statistics implementation answers active-node, channel-message, and
-latest-position questions from local SQLite facts.
+The initial statistics implementation (Meshtastic only) answers active-node,
+channel-message, and latest-position questions from local SQLite facts.
 Recognized active-node questions include "How many nodes", "Which nodes are
 available", and the same intent in Bulgarian and Russian. Node-list answers use
 stored Meshtastic names directly and fall back to hexadecimal IDs, rather than
 asking Ollama to invent names.
-The `max_packet_size` setting limits UTF-8 text bytes per radio packet and is
-capped at 479 bytes to leave room for the Protobuf envelope in a Meshtastic
-frame.
+The `max_packet_size` setting limits UTF-8 text bytes per radio packet. It is
+capped at 479 bytes for Meshtastic, to leave room for the Protobuf envelope,
+and at 150 bytes for MeshCore.
 
 ## License
 

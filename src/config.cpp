@@ -65,6 +65,18 @@ std::size_t parseSize(const std::string &value,
     return static_cast<std::size_t>(parsed);
 }
 
+std::uint16_t parsePort(const std::string &value,
+                        const std::string &key,
+                        std::size_t lineNumber)
+{
+    const auto port = parseUnsigned(value, key, lineNumber);
+    if (port == 0 || port > std::numeric_limits<std::uint16_t>::max())
+    {
+        throw std::runtime_error(key + " must be 1..65535");
+    }
+    return static_cast<std::uint16_t>(port);
+}
+
 bool parseBoolean(const std::string &value,
                   const std::string &key,
                   std::size_t lineNumber)
@@ -124,18 +136,25 @@ Config Config::load(const std::string &path)
                                      "' at line " + std::to_string(lineNumber));
         }
 
-        if (key == "meshtastic_host")
+        if (key == "mesh_backend")
+        {
+            config.meshBackend = value;
+        }
+        else if (key == "meshtastic_host")
         {
             config.meshtasticHost = value;
         }
         else if (key == "meshtastic_port")
         {
-            const auto port = parseUnsigned(value, key, lineNumber);
-            if (port == 0 || port > std::numeric_limits<std::uint16_t>::max())
-            {
-                throw std::runtime_error("meshtastic_port must be 1..65535");
-            }
-            config.meshtasticPort = static_cast<std::uint16_t>(port);
+            config.meshtasticPort = parsePort(value, key, lineNumber);
+        }
+        else if (key == "meshcore_host")
+        {
+            config.meshcoreHost = value;
+        }
+        else if (key == "meshcore_port")
+        {
+            config.meshcorePort = parsePort(value, key, lineNumber);
         }
         else if (key == "channel_index")
         {
@@ -237,6 +256,14 @@ Config Config::load(const std::string &path)
 
 void Config::validate() const
 {
+    if (meshBackend != "meshtastic" && meshBackend != "meshcore")
+    {
+        throw std::runtime_error("mesh_backend must be meshtastic or meshcore");
+    }
+    if (meshBackend == "meshcore" && (meshcoreHost.empty() || maxPacketSize > 150))
+    {
+        throw std::runtime_error("MeshCore needs meshcore_host and max_packet_size of at most 150");
+    }
     if (meshtasticHost.empty() || ollamaModel.empty() || triggerWord.empty() ||
         systemPrompt.empty())
     {

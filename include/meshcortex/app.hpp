@@ -1,8 +1,10 @@
 #pragma once
 
 #include <csignal>
+#include <string>
 
 #include "meshcortex/config.hpp"
+#include "meshcortex/meshcore_client.hpp"
 #include "meshcortex/message.hpp"
 #include "meshcortex/message_queue.hpp"
 #include "meshcortex/message_router.hpp"
@@ -23,12 +25,18 @@ public:
     void run(const volatile std::sig_atomic_t &stopRequested);
 
 private:
+    bool useMeshCore() const;
+    void sendText(const std::string &text, NodeAddress destination);
+    void runMeshCore(const volatile std::sig_atomic_t &stopRequested);
+    void runMeshtastic(const volatile std::sig_atomic_t &stopRequested);
+    void shutdown();
     void stopComponents();
 
     Config config_;
     MessageQueue<AIRequest> requests_;
     MessageQueue<AIResponse> responses_;
     MeshtasticClient meshtastic_;
+    MeshCoreClient meshcore_;
     NetworkStore networkStore_;
     StatisticsCollector statisticsCollector_;
     MessageRouter router_;

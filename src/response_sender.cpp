@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <string>
+#include <utility>
 
 #include "meshcortex/log.hpp"
 #include "meshcortex/text_utils.hpp"
@@ -10,11 +11,11 @@ namespace meshcortex
 {
 
 ResponseSender::ResponseSender(MessageQueue<AIResponse> &responses,
-                               MeshtasticClient &meshtastic,
+                               SendText sendText,
                                std::size_t maxPacketSize,
                                std::uint32_t packetDelayMs)
     : responses_(responses),
-      meshtastic_(meshtastic),
+      sendText_(std::move(sendText)),
       maxPacketSize_(maxPacketSize),
       packetDelayMs_(packetDelayMs)
 {
@@ -31,7 +32,7 @@ void ResponseSender::start()
     {
         return;
     }
-    logDebug("Starting Meshtastic response sender");
+    logDebug("Starting response sender");
     thread_ = std::thread(&ResponseSender::sendLoop, this);
 }
 
@@ -42,7 +43,7 @@ void ResponseSender::stop()
     {
         thread_.join();
     }
-    logDebug("Meshtastic response sender stopped");
+    logDebug("Response sender stopped");
 }
 
 void ResponseSender::sendLoop()
@@ -58,8 +59,7 @@ void ResponseSender::sendLoop()
         }
         catch (const std::exception &error)
         {
-            logError(std::string("Meshtastic response send failed: ") +
-                     error.what());
+            logError(std::string("Response send failed: ") + error.what());
         }
     }
 }
@@ -87,7 +87,7 @@ void ResponseSender::sendResponse(const AIResponse &response)
         logDebug("Sending response packet " + std::to_string(index + 1) +
                  "/" + std::to_string(chunks.size()) + " (" +
                  std::to_string(text.size()) + " text bytes)");
-        meshtastic_.sendText(text, response.destination);
+        sendText_(text, response.destination);
         logDebug("Sent response packet " + std::to_string(index + 1) + "/" +
                  std::to_string(chunks.size()));
 

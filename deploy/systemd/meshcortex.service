@@ -1,6 +1,6 @@
 [Unit]
-Description=MeshCortex Meshtastic AI agent
-Wants=network-online.target meshtasticd.service ollama.service
+Description=MeshCortex LoRa mesh AI agent
+Wants=network-online.target ollama.service
 After=network-online.target meshtasticd.service ollama.service
 
 [Service]

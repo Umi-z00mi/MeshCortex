@@ -1,11 +1,13 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <string>
 #include <thread>
 
 #include "meshcortex/message.hpp"
 #include "meshcortex/message_queue.hpp"
-#include "meshcortex/meshtastic_client.hpp"
 
 namespace meshcortex
 {
@@ -13,8 +15,11 @@ namespace meshcortex
 class ResponseSender
 {
 public:
+    using SendText =
+        std::function<void(const std::string &, NodeAddress)>;
+
     ResponseSender(MessageQueue<AIResponse> &responses,
-                   MeshtasticClient &meshtastic,
+                   SendText sendText,
                    std::size_t maxPacketSize,
                    std::uint32_t packetDelayMs);
     ~ResponseSender();
@@ -30,7 +35,7 @@ private:
     void sendResponse(const AIResponse &response);
 
     MessageQueue<AIResponse> &responses_;
-    MeshtasticClient &meshtastic_;
+    SendText sendText_;
     std::size_t maxPacketSize_;
     std::uint32_t packetDelayMs_;
     std::thread thread_;
