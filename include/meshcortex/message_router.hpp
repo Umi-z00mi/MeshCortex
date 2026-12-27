@@ -21,6 +21,10 @@ public:
 
     void handlePacket(const meshtastic::MeshPacket &packet,
                       std::uint32_t myNodeNumber);
+    void handleText(NodeAddress replyTo,
+                    const std::string &text,
+                    bool isPrivate,
+                    std::uint32_t channel);
 
 private:
     MessageQueue<AIRequest> &requests_;

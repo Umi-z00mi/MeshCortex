@@ -17,6 +17,9 @@ App::App(Config config)
       meshtastic_(config_.meshtasticHost,
                   config_.meshtasticPort,
                   config_.channelIndex),
+      meshcore_(config_.meshcoreHost,
+                config_.meshcorePort,
+                config_.channelIndex),
       networkStore_(config_.statisticsDatabase),
       statisticsCollector_(networkStore_,
                            config_.statisticsEventQueueSize),
@@ -30,17 +33,37 @@ App::App(Config config)
               config_.maxResponseLength,
               config_.ollamaTimeoutSeconds),
       workers_(requests_, responses_, ollama_,
-               &networkStore_, config_.statisticsEnabled),
+               &networkStore_,
+               config_.statisticsEnabled && !useMeshCore()),
       responseSender_(responses_,
-                      meshtastic_,
+                      [this](const std::string &text, NodeAddress destination)
+                      { sendText(text, destination); },
                       config_.maxPacketSize,
                       config_.packetDelayMs)
 {
 }
 
+bool App::useMeshCore() const
+{
+    return config_.meshBackend == "meshcore";
+}
+
+void App::sendText(const std::string &text, NodeAddress destination)
+{
+    if (useMeshCore())
+    {
+        meshcore_.sendText(text, destination);
+    }
+    else
+    {
+        meshtastic_.sendText(text, static_cast<std::uint32_t>(destination));
+    }
+}
+
 void App::run(const volatile std::sig_atomic_t &stopRequested)
 {
-    if (config_.statisticsEnabled)
+    // Network statistics are built on Meshtastic packets only.
+    if (config_.statisticsEnabled && !useMeshCore())
     {
         try
         {
@@ -63,50 +86,90 @@ void App::run(const volatile std::sig_atomic_t &stopRequested)
         }
     }
 
-    meshtastic_.connect();
+    if (useMeshCore())
+    {
+        meshcore_.connect();
+    }
+    else
+    {
+        meshtastic_.connect();
+    }
     workers_.start(config_.workerCount);
     responseSender_.start();
 
     try
     {
-        meshtastic_.run(
-            [this](const meshtastic::MeshPacket &packet, std::uint32_t myNode)
-            {
-                if (statisticsActive_)
-                {
-                    statisticsCollector_.recordPacket(packet);
-                }
-                router_.handlePacket(packet, myNode);
-            },
-            [this](const meshtastic::NodeInfo &nodeInfo)
-            {
-                if (statisticsActive_)
-                {
-                    statisticsCollector_.recordNode(nodeInfo);
-                }
-            },
-            stopRequested);
+        if (useMeshCore())
+        {
+            runMeshCore(stopRequested);
+        }
+        else
+        {
+            runMeshtastic(stopRequested);
+        }
     }
     catch (...)
     {
-        stopComponents();
-        meshtastic_.close();
-        if (statisticsActive_)
-        {
-            statisticsCollector_.stop();
-            networkStore_.close();
-        }
+        shutdown();
         throw;
     }
 
+    shutdown();
+    logInfo("MeshCortex stopped");
+}
+
+void App::runMeshCore(const volatile std::sig_atomic_t &stopRequested)
+{
+    meshcore_.run(
+        [this](const meshcore::TextMessage &message)
+        {
+            if (!message.isChannel)
+            {
+                router_.handleText(message.senderPrefix, message.text,
+                                   true, 0);
+                return;
+            }
+            // Channel text is "sender: message".
+            const auto separator = message.text.find(": ");
+            const auto text = separator == std::string::npos
+                                  ? message.text
+                                  : message.text.substr(separator + 2);
+            router_.handleText(channelAddress, text, false, message.channel);
+        },
+        stopRequested);
+}
+
+void App::runMeshtastic(const volatile std::sig_atomic_t &stopRequested)
+{
+    meshtastic_.run(
+        [this](const meshtastic::MeshPacket &packet, std::uint32_t myNode)
+        {
+            if (statisticsActive_)
+            {
+                statisticsCollector_.recordPacket(packet);
+            }
+            router_.handlePacket(packet, myNode);
+        },
+        [this](const meshtastic::NodeInfo &nodeInfo)
+        {
+            if (statisticsActive_)
+            {
+                statisticsCollector_.recordNode(nodeInfo);
+            }
+        },
+        stopRequested);
+}
+
+void App::shutdown()
+{
     stopComponents();
     meshtastic_.close();
+    meshcore_.close();
     if (statisticsActive_)
     {
         statisticsCollector_.stop();
         networkStore_.close();
     }
-    logInfo("MeshCortex stopped");
 }
 
 void App::stopComponents()

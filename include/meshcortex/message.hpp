@@ -6,15 +6,21 @@
 namespace meshcortex
 {
 
+// Meshtastic node number or MeshCore 6-byte public key prefix.
+using NodeAddress = std::uint64_t;
+
+// Marks a reply that goes to the configured MeshCore channel.
+constexpr NodeAddress channelAddress = 1ULL << 63;
+
 struct AIRequest
 {
-    std::uint32_t destination;
+    NodeAddress destination;
     std::string prompt;
 };
 
 struct AIResponse
 {
-    std::uint32_t destination;
+    NodeAddress destination;
     std::string text;
 };
 
