@@ -6,6 +6,7 @@
 #include "meshcortex/config.hpp"
 #include "meshcortex/meshcore_client.hpp"
 #include "meshcortex/message.hpp"
+#include "meshcortex/message_log.hpp"
 #include "meshcortex/message_queue.hpp"
 #include "meshcortex/message_router.hpp"
 #include "meshcortex/meshtastic_client.hpp"
@@ -13,6 +14,7 @@
 #include "meshcortex/ollama_client.hpp"
 #include "meshcortex/response_sender.hpp"
 #include "meshcortex/statistics_collector.hpp"
+#include "meshcortex/web_server.hpp"
 #include "meshcortex/worker_pool.hpp"
 
 namespace meshcortex
@@ -26,6 +28,7 @@ public:
 
 private:
     bool useMeshCore() const;
+    void startHistory();
     void sendText(const std::string &text, NodeAddress destination);
     void runMeshCore(const volatile std::sig_atomic_t &stopRequested);
     void runMeshtastic(const volatile std::sig_atomic_t &stopRequested);
@@ -35,6 +38,8 @@ private:
     Config config_;
     MessageQueue<AIRequest> requests_;
     MessageQueue<AIResponse> responses_;
+    MessageLog messageLog_;
+    WebServer web_;
     MeshtasticClient meshtastic_;
     MeshCoreClient meshcore_;
     NetworkStore networkStore_;

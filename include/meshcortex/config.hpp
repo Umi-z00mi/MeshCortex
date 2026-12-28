@@ -32,6 +32,12 @@ struct Config
     std::string statisticsDatabase{"/var/lib/meshcortex/statistics.sqlite3"};
     std::size_t statisticsRetentionDays{30};
     std::size_t statisticsEventQueueSize{1000};
+    bool messageLogEnabled{true};
+    std::string messageLogDatabase{"/var/lib/meshcortex/messages.sqlite3"};
+    bool webEnabled{false};
+    std::string webBind{"127.0.0.1"};
+    std::uint16_t webPort{8080};
+    std::string webPassword{};
 
     static Config load(const std::string &path);
     void validate() const;

@@ -22,6 +22,10 @@ namespace
 constexpr auto pollInterval = std::chrono::seconds(30);
 constexpr std::size_t maxFrameSize = 512;
 constexpr std::size_t recentMessageLimit = 32;
+constexpr char cmdGetContacts = 0x04;
+// Offset and size of the name in a contact frame.
+constexpr std::size_t contactNameOffset = 100;
+constexpr std::size_t contactNameSize = 32;
 
 }
 
@@ -105,6 +109,7 @@ void MeshCoreClient::connect()
 }
 
 void MeshCoreClient::run(const ReceiveHandler &handler,
+                         const ContactHandler &contactHandler,
                          const volatile std::sig_atomic_t &stopRequested)
 {
     if (socket_ < 0)
@@ -117,7 +122,9 @@ void MeshCoreClient::run(const ReceiveHandler &handler,
     writeFrame(appStart + "MeshCortex");
     writeFrame(std::string{meshcore::cmdDeviceQuery, 3});
     backlogDrained_ = false;
-    requestNextMessage();
+    lastPollTime_ = std::chrono::steady_clock::now();
+    // Contacts come first so that queued messages can be shown with names.
+    requestContacts();
 
     std::string frame;
     while (readFrame(frame, stopRequested))
@@ -127,9 +134,23 @@ void MeshCoreClient::run(const ReceiveHandler &handler,
             continue;
         }
         const auto code = meshcore::byteAt(frame, 0);
-        if (code == 0x83)
+        if (code == 0x83 || code == 0x04)
         {
             requestNextMessage();
+        }
+        else if ((code == 0x03 || code == 0x8A) &&
+                 frame.size() >= contactNameOffset + contactNameSize)
+        {
+            const auto name =
+                frame.substr(contactNameOffset, contactNameSize);
+            contactHandler(meshcore::readLittleEndian(frame, 1, 6),
+                           name.substr(0, name.find('\0')));
+        }
+        else if (code == 0x80 &&
+                 std::chrono::steady_clock::now() - lastContactsTime_ >=
+                     std::chrono::seconds(60))
+        {
+            requestContacts();
         }
         else if (code == 0x0A)
         {
@@ -146,11 +167,10 @@ void MeshCoreClient::run(const ReceiveHandler &handler,
                  code == 0x11 || code == 0x1B)
         {
             const auto message = meshcore::parseTextMessage(frame);
-            // Messages queued while the service was down are discarded.
-            if (message && backlogDrained_ && !isDuplicate(*message))
+            if (message && !isDuplicate(*message))
             {
                 logDebug("Received MeshCore text message");
-                handler(*message);
+                handler(*message, !backlogDrained_);
             }
             requestNextMessage();
         }
@@ -180,6 +200,12 @@ void MeshCoreClient::requestNextMessage()
 {
     lastPollTime_ = std::chrono::steady_clock::now();
     writeFrame(std::string{meshcore::cmdSyncNextMessage});
+}
+
+void MeshCoreClient::requestContacts()
+{
+    lastContactsTime_ = std::chrono::steady_clock::now();
+    writeFrame(std::string{cmdGetContacts});
 }
 
 void MeshCoreClient::sendText(const std::string &text, NodeAddress destination)

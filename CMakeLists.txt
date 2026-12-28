@@ -98,6 +98,7 @@ add_executable(MeshCortex
     src/config.cpp
     src/main.cpp
     src/meshcore_client.cpp
+    src/message_log.cpp
     src/message_router.cpp
     src/meshtastic_client.cpp
     src/network_store.cpp
@@ -105,6 +106,7 @@ add_executable(MeshCortex
     src/response_sender.cpp
     src/statistics_collector.cpp
     src/statistics_query.cpp
+    src/web_server.cpp
     src/worker_pool.cpp
 )
 target_include_directories(MeshCortex PRIVATE include "${SQLITE3_INCLUDE_DIR}")
@@ -186,7 +188,7 @@ install(FILES config/meshcortex.conf.example
 install(FILES LICENSE README.md document/FOSS-components.md
         DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/meshcortex")
 install(FILES document/architecture.md document/network-statistics.md
-        document/meshcore.md
+        document/meshcore.md document/web.md
         DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/meshcortex/document")
 install(FILES deploy/systemd/meshcortex.service
         DESTINATION "${CMAKE_INSTALL_LIBDIR}/systemd/system")
