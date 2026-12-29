@@ -85,9 +85,11 @@ void App::sendText(const std::string &text, NodeAddress destination)
     {
         meshtastic_.sendText(text, static_cast<std::uint32_t>(destination));
     }
-    messageLog_.add(true, isChannel,
-                    isChannel ? "канал" : messageLog_.nameFor(destination),
-                    text);
+    messageLog_.add(
+        true,
+        isChannel ? messageLog_.channelName(config_.channelIndex) : "",
+        isChannel ? "всех" : messageLog_.nameFor(destination),
+        text);
 }
 
 void App::run(const volatile std::sig_atomic_t &stopRequested)
@@ -156,7 +158,7 @@ void App::runMeshCore(const volatile std::sig_atomic_t &stopRequested)
         {
             if (!message.isChannel)
             {
-                messageLog_.add(false, false,
+                messageLog_.add(false, "",
                                 messageLog_.nameFor(message.senderPrefix),
                                 message.text);
                 if (!isBacklog)
@@ -171,7 +173,8 @@ void App::runMeshCore(const volatile std::sig_atomic_t &stopRequested)
             const bool named = separator != std::string::npos;
             const auto text = named ? message.text.substr(separator + 2)
                                     : message.text;
-            messageLog_.add(false, true,
+            messageLog_.add(false,
+                            messageLog_.channelName(message.channel),
                             named ? message.text.substr(0, separator) : "?",
                             text);
             if (!isBacklog)
@@ -198,7 +201,10 @@ void App::runMeshtastic(const volatile std::sig_atomic_t &stopRequested)
                 packet.decoded().portnum() == meshtastic::TEXT_MESSAGE_APP &&
                 packet.from() != myNode)
             {
-                messageLog_.add(false, packet.to() != myNode,
+                messageLog_.add(false,
+                                packet.to() != myNode
+                                    ? messageLog_.channelName(packet.channel())
+                                    : "",
                                 messageLog_.nameFor(packet.from()),
                                 packet.decoded().payload());
             }

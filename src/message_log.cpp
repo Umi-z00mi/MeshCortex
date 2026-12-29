@@ -46,6 +46,11 @@ void MessageLog::open(const std::string &path)
                                  "': " + error);
     }
     sqlite3_busy_timeout(database_, 2000);
+    // Databases from 0.9.0 lack this column; the error if it exists is expected.
+    sqlite3_exec(database_,
+                 "ALTER TABLE messages ADD COLUMN channel TEXT NOT NULL "
+                 "DEFAULT ''",
+                 nullptr, nullptr, nullptr);
 }
 
 void MessageLog::setName(NodeAddress address, const std::string &name)
@@ -71,8 +76,16 @@ std::string MessageLog::nameFor(NodeAddress address)
     return id;
 }
 
+std::string MessageLog::channelName(std::uint32_t index)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto found = names_.find(channelAddress | index);
+    return found != names_.end() ? found->second
+                                 : "Канал " + std::to_string(index);
+}
+
 void MessageLog::add(bool outgoing,
-                     bool isChannel,
+                     const std::string &channel,
                      const std::string &name,
                      const std::string &text)
 {
@@ -84,15 +97,17 @@ void MessageLog::add(bool outgoing,
     sqlite3_stmt *statement = nullptr;
     bool stored = sqlite3_prepare_v2(
                       database_,
-                      "INSERT INTO messages (outgoing, is_channel, name, text) "
-                      "VALUES (?, ?, ?, ?)",
+                      "INSERT INTO messages "
+                      "(outgoing, is_channel, name, text, channel) "
+                      "VALUES (?, ?, ?, ?, ?)",
                       -1, &statement, nullptr) == SQLITE_OK;
     if (stored)
     {
         sqlite3_bind_int(statement, 1, outgoing ? 1 : 0);
-        sqlite3_bind_int(statement, 2, isChannel ? 1 : 0);
+        sqlite3_bind_int(statement, 2, channel.empty() ? 0 : 1);
         sqlite3_bind_text(statement, 3, name.c_str(), -1, SQLITE_TRANSIENT);
         sqlite3_bind_text(statement, 4, text.c_str(), -1, SQLITE_TRANSIENT);
+        sqlite3_bind_text(statement, 5, channel.c_str(), -1, SQLITE_TRANSIENT);
         stored = sqlite3_step(statement) == SQLITE_DONE;
     }
     if (!stored)
@@ -115,7 +130,7 @@ std::vector<LogEntry> MessageLog::latest(std::size_t limit)
     if (sqlite3_prepare_v2(
             database_,
             "SELECT datetime(created_at, 'unixepoch', 'localtime'), "
-            "outgoing, is_channel, name, text FROM messages "
+            "outgoing, is_channel, name, text, channel FROM messages "
             "ORDER BY id DESC LIMIT ?",
             -1, &statement, nullptr) == SQLITE_OK)
     {
@@ -125,6 +140,7 @@ std::vector<LogEntry> MessageLog::latest(std::size_t limit)
             entries.push_back({column(statement, 0),
                                sqlite3_column_int(statement, 1) != 0,
                                sqlite3_column_int(statement, 2) != 0,
+                               column(statement, 5),
                                column(statement, 3),
                                column(statement, 4)});
         }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <map>
 #include <mutex>
 #include <string>
@@ -18,6 +19,7 @@ struct LogEntry
     std::string time; // local date and time
     bool outgoing{false};
     bool isChannel{false};
+    std::string channel; // empty if unknown or direct
     std::string name;
     std::string text;
 };
@@ -35,9 +37,12 @@ public:
     void open(const std::string &path);
     void setName(NodeAddress address, const std::string &name);
     std::string nameFor(NodeAddress address);
+    // Stored name of a MeshCore or Meshtastic channel, or its number.
+    std::string channelName(std::uint32_t index);
+    // An empty channel means a direct message.
     // Does nothing until open() succeeds; failures are only logged.
     void add(bool outgoing,
-             bool isChannel,
+             const std::string &channel,
              const std::string &name,
              const std::string &text);
     std::vector<LogEntry> latest(std::size_t limit);

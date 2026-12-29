@@ -23,6 +23,8 @@ constexpr auto pollInterval = std::chrono::seconds(30);
 constexpr std::size_t maxFrameSize = 512;
 constexpr std::size_t recentMessageLimit = 32;
 constexpr char cmdGetContacts = 0x04;
+constexpr char cmdGetChannel = 0x1F;
+constexpr char channelCount = 8;
 // Offset and size of the name in a contact frame.
 constexpr std::size_t contactNameOffset = 100;
 constexpr std::size_t contactNameSize = 32;
@@ -123,7 +125,11 @@ void MeshCoreClient::run(const ReceiveHandler &handler,
     writeFrame(std::string{meshcore::cmdDeviceQuery, 3});
     backlogDrained_ = false;
     lastPollTime_ = std::chrono::steady_clock::now();
-    // Contacts come first so that queued messages can be shown with names.
+    // Names come first so that queued messages can be shown with them.
+    for (char index = 0; index < channelCount; ++index)
+    {
+        writeFrame(std::string{cmdGetChannel, index});
+    }
     requestContacts();
 
     std::string frame;
@@ -137,6 +143,12 @@ void MeshCoreClient::run(const ReceiveHandler &handler,
         if (code == 0x83 || code == 0x04)
         {
             requestNextMessage();
+        }
+        else if (code == 0x12 && frame.size() >= 2 + contactNameSize)
+        {
+            const auto name = frame.substr(2, contactNameSize);
+            contactHandler(channelAddress | meshcore::byteAt(frame, 1),
+                           name.substr(0, name.find('\0')));
         }
         else if ((code == 0x03 || code == 0x8A) &&
                  frame.size() >= contactNameOffset + contactNameSize)

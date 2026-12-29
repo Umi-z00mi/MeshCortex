@@ -7,10 +7,12 @@
 #include <sys/time.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cerrno>
 #include <cstring>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 #include "meshcortex/log.hpp"
 
@@ -243,14 +245,31 @@ std::string WebServer::page()
         "border-radius:8px;padding:8px;margin:8px 0;overflow-wrap:anywhere}"
         ".out{margin-left:32px;background:#48f2}small{opacity:.7}</style>"
         "<h2>MeshCortex: сообщения</h2>";
+    // Groups are ordered by their newest message.
+    std::vector<std::pair<std::string, std::string>> groups;
     for (const auto &entry : log_.latest(pageSize))
     {
-        html += std::string("<div class=\"") + (entry.outgoing ? "out" : "in") +
-                "\"><small>" + escapeHtml(entry.time) + " · " +
-                (entry.isChannel ? "канал" : "личное") + " · " +
-                (entry.outgoing ? "ответ для " : "от ") +
-                escapeHtml(entry.name) + "</small><br>" +
-                escapeHtml(entry.text) + "</div>";
+        const std::string title =
+            !entry.isChannel        ? "Личные сообщения"
+            : entry.channel.empty() ? "Канал не указан"
+                                    : entry.channel;
+        auto group = std::find_if(groups.begin(), groups.end(),
+                                  [&title](const auto &item)
+                                  { return item.first == title; });
+        if (group == groups.end())
+        {
+            group = groups.insert(groups.end(), {title, {}});
+        }
+        group->second += std::string("<div class=\"") +
+                         (entry.outgoing ? "out" : "in") + "\"><small>" +
+                         escapeHtml(entry.time) + " · " +
+                         (entry.outgoing ? "ответ для " : "от ") +
+                         escapeHtml(entry.name) + "</small><br>" +
+                         escapeHtml(entry.text) + "</div>";
+    }
+    for (const auto &group : groups)
+    {
+        html += "<h3>" + escapeHtml(group.first) + "</h3>" + group.second;
     }
     return html + "</html>";
 }
