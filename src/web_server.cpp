@@ -7,12 +7,12 @@
 #include <sys/time.h>
 #include <unistd.h>
 
-#include <algorithm>
 #include <cerrno>
 #include <cstring>
+#include <functional>
+#include <map>
 #include <stdexcept>
 #include <utility>
-#include <vector>
 
 #include "meshcortex/log.hpp"
 
@@ -236,42 +236,55 @@ void WebServer::handleClient(int client)
 
 std::string WebServer::page()
 {
-    std::string html =
-        "<!doctype html><html lang=\"ru\"><meta charset=\"utf-8\">"
-        "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-        "<meta http-equiv=\"refresh\" content=\"30\"><title>MeshCortex</title>"
-        "<style>:root{color-scheme:light dark}body{font:15px sans-serif;"
-        "max-width:720px;margin:auto;padding:12px}div{border:1px solid #8884;"
-        "border-radius:8px;padding:8px;margin:8px 0;overflow-wrap:anywhere}"
-        ".out{margin-left:32px;background:#48f2}small{opacity:.7}</style>"
-        "<h2>MeshCortex: сообщения</h2>";
-    // Groups are ordered by their newest message.
-    std::vector<std::pair<std::string, std::string>> groups;
+    // Sorted by title, so the list does not jump when new messages arrive.
+    std::map<std::string, std::string> groups;
     for (const auto &entry : log_.latest(pageSize))
     {
         const std::string title =
             !entry.isChannel        ? "Личные сообщения"
             : entry.channel.empty() ? "Канал не указан"
                                     : entry.channel;
-        auto group = std::find_if(groups.begin(), groups.end(),
-                                  [&title](const auto &item)
-                                  { return item.first == title; });
-        if (group == groups.end())
-        {
-            group = groups.insert(groups.end(), {title, {}});
-        }
-        group->second += std::string("<div class=\"") +
+        groups[title] += std::string("<div class=\"") +
                          (entry.outgoing ? "out" : "in") + "\"><small>" +
                          escapeHtml(entry.time) + " · " +
                          (entry.outgoing ? "ответ для " : "от ") +
                          escapeHtml(entry.name) + "</small><br>" +
                          escapeHtml(entry.text) + "</div>";
     }
+
+    // Selection uses the URL fragment, which survives the automatic reload.
+    std::string links;
+    std::string sections;
+    std::string selected;
     for (const auto &group : groups)
     {
-        html += "<h3>" + escapeHtml(group.first) + "</h3>" + group.second;
+        const auto id =
+            "c" + std::to_string(std::hash<std::string>{}(group.first));
+        const auto title = escapeHtml(group.first);
+        links += "<a href=\"#" + id + "\">" + title + "</a>";
+        sections += "<section id=\"" + id + "\"><h3>" + title + "</h3>" +
+                    group.second + "</section>";
+        selected += "body:has(#" + id + ":target) a[href=\"#" + id + "\"],";
     }
-    return html + "</html>";
+    selected += "body:not(:has(section:target)) a:first-child{background:#48f4}";
+
+    return "<!doctype html><html lang=\"ru\"><meta charset=\"utf-8\">"
+           "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+           "<meta http-equiv=\"refresh\" content=\"30\"><title>MeshCortex</title>"
+           "<style>:root{color-scheme:light dark}*{box-sizing:border-box}"
+           "body{font:15px sans-serif;margin:0;display:flex;height:100vh}"
+           "nav{width:28%;max-width:260px;overflow:auto;padding:8px;"
+           "border-right:1px solid #8886}"
+           "nav a{display:block;padding:10px;border-radius:8px;color:inherit;"
+           "text-decoration:none;overflow-wrap:anywhere}"
+           "main{flex:1;min-width:0;overflow:auto;padding:0 12px}"
+           "section{display:none}section:target,"
+           "main:not(:has(section:target)) section:first-child{display:block}"
+           "div{border:1px solid #8884;border-radius:8px;padding:8px;"
+           "margin:8px 0;overflow-wrap:anywhere}"
+           ".out{margin-left:32px;background:#48f2}small{opacity:.7}" +
+           selected + "</style><nav>" + links + "</nav><main>" + sections +
+           "</main></html>";
 }
 
 }
