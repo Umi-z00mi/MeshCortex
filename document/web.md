@@ -4,6 +4,9 @@ MeshCortex stores received text messages and sent replies, with the name, date
 and time, in a local SQLite database. An optional web page shows the latest 500
 entries and refreshes every 30 seconds.
 
+The `/stats` page shows message totals, activity by day and hour, and the most
+active channels and senders. It is built from the latest 100000 history entries.
+
 ## Configuration
 
 ```
