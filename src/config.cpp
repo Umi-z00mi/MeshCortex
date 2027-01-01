@@ -239,6 +239,30 @@ Config Config::load(const std::string &path)
             config.statisticsEventQueueSize =
                 parseSize(value, key, lineNumber);
         }
+        else if (key == "message_log_enabled")
+        {
+            config.messageLogEnabled = parseBoolean(value, key, lineNumber);
+        }
+        else if (key == "message_log_database")
+        {
+            config.messageLogDatabase = value;
+        }
+        else if (key == "web_enabled")
+        {
+            config.webEnabled = parseBoolean(value, key, lineNumber);
+        }
+        else if (key == "web_bind")
+        {
+            config.webBind = value;
+        }
+        else if (key == "web_port")
+        {
+            config.webPort = parsePort(value, key, lineNumber);
+        }
+        else if (key == "web_password")
+        {
+            config.webPassword = value;
+        }
         else
         {
             throw std::runtime_error("unknown config key '" + key +
@@ -256,6 +280,10 @@ Config Config::load(const std::string &path)
 
 void Config::validate() const
 {
+    if (webEnabled && !messageLogEnabled)
+    {
+        throw std::runtime_error("web_enabled requires message_log_enabled");
+    }
     if (meshBackend != "meshtastic" && meshBackend != "meshcore")
     {
         throw std::runtime_error("mesh_backend must be meshtastic or meshcore");
