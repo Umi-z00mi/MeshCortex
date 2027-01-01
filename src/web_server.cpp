@@ -183,8 +183,8 @@ std::string statisticsPage(const std::vector<LogEntry> &entries)
         {
             ++hours[hour].second;
         }
-        ++channels[!entry.isChannel        ? "Личные сообщения"
-                   : entry.channel.empty() ? "Канал не указан"
+        ++channels[!entry.isChannel        ? "Direct messages"
+                   : entry.channel.empty() ? "Unknown channel"
                                            : entry.channel];
         if (!entry.outgoing)
         {
@@ -197,7 +197,7 @@ std::string statisticsPage(const std::vector<LogEntry> &entries)
         return "<tr><td>" + label + "</td><td>" + std::to_string(counts[0]) +
                "</td><td>" + std::to_string(counts[1]) + "</td></tr>";
     };
-    return "<!doctype html><html lang=\"ru\"><meta charset=\"utf-8\">"
+    return "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\">"
            "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
            "<meta http-equiv=\"refresh\" content=\"60\"><title>MeshCortex</title>"
            "<style>:root{color-scheme:light dark}body{font:15px sans-serif;"
@@ -206,15 +206,15 @@ std::string statisticsPage(const std::vector<LogEntry> &entries)
            "white-space:nowrap}table td:nth-child(2){width:100%}"
            ".sum td:nth-child(2){width:auto}i{display:block;height:10px;"
            "background:#48f;border-radius:3px}</style>"
-           "<a href=\"/\">← Сообщения</a><h2>Статистика</h2>"
-           "<table class=\"sum\"><tr><td></td><td>Получено</td>"
-           "<td>Ответы</td></tr>" +
-           row("Сегодня", totalToday) + row("7 дней", totalWeek) +
-           row("Всего", total) + "</table>" +
-           barChart("По дням (14 дней)", days) +
-           barChart("По часам (7 дней)", hours) +
-           barChart("Каналы (7 дней)", top(channels)) +
-           barChart("Активные отправители (7 дней)", top(senders)) + "</html>";
+           "<a href=\"/\">← Messages</a><h2>Statistics</h2>"
+           "<table class=\"sum\"><tr><td></td><td>Received</td>"
+           "<td>Replies</td></tr>" +
+           row("Today", totalToday) + row("7 days", totalWeek) +
+           row("Total", total) + "</table>" +
+           barChart("By day (14 days)", days) +
+           barChart("By hour (7 days)", hours) +
+           barChart("Channels (7 days)", top(channels)) +
+           barChart("Top senders (7 days)", top(senders)) + "</html>";
 }
 
 void respond(int client,
@@ -376,13 +376,16 @@ std::string WebServer::page()
         const std::pair<bool, std::string> key{
             !entry.isChannel,
             !entry.isChannel        ? entry.name
-            : entry.channel.empty() ? "Канал не указан"
+            : entry.channel.empty() ? "Unknown channel"
                                     : entry.channel};
         groups[key] += std::string("<div class=\"") +
                          (entry.outgoing ? "out" : "in") + "\"><small>" +
                          escapeHtml(entry.time) + " · " +
-                         (entry.outgoing ? "ответ для " : "от ") +
-                         escapeHtml(entry.name) + "</small><br>" +
+                         (!entry.outgoing   ? "from " + escapeHtml(entry.name)
+                          : entry.isChannel ? std::string("reply")
+                                            : "reply to " +
+                                                  escapeHtml(entry.name)) +
+                         "</small><br>" +
                          escapeHtml(entry.text) + "</div>";
     }
 
@@ -396,7 +399,7 @@ std::string WebServer::page()
         const auto &[isDirect, name] = group.first;
         if (isDirect && !directStarted)
         {
-            links += "<h4>Личные</h4>";
+            links += "<h4>Direct</h4>";
             directStarted = true;
         }
         // The prefix keeps a user and a channel with one name apart.
@@ -411,7 +414,7 @@ std::string WebServer::page()
     // The first link leads to statistics, the second is the default section.
     selected += "body:not(:has(section:target)) a:nth-of-type(2){background:#48f4}";
 
-    return "<!doctype html><html lang=\"ru\"><meta charset=\"utf-8\">"
+    return "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\">"
            "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
            "<meta http-equiv=\"refresh\" content=\"30\"><title>MeshCortex</title>"
            "<style>:root{color-scheme:light dark}*{box-sizing:border-box}"
@@ -427,7 +430,7 @@ std::string WebServer::page()
            "div{border:1px solid #8884;border-radius:8px;padding:8px;"
            "margin:8px 0;overflow-wrap:anywhere}"
            ".out{margin-left:32px;background:#48f2}small{opacity:.7}" +
-           selected + "</style><nav><a href=\"/stats\">📊 Статистика</a>" + links +
+           selected + "</style><nav><a href=\"/stats\">📊 Statistics</a>" + links +
            "</nav><main>" + sections + "</main></html>";
 }
 

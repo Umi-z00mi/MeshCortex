@@ -51,6 +51,11 @@ void MessageLog::open(const std::string &path)
                  "ALTER TABLE messages ADD COLUMN channel TEXT NOT NULL "
                  "DEFAULT ''",
                  nullptr, nullptr, nullptr);
+    // Rename the fallback channel names stored by versions before 0.10.1.
+    sqlite3_exec(database_,
+                 "UPDATE messages SET channel = 'Channel ' || substr(channel, 7) "
+                 "WHERE channel GLOB 'Канал [0-7]'",
+                 nullptr, nullptr, nullptr);
 }
 
 void MessageLog::setName(NodeAddress address, const std::string &name)
@@ -81,7 +86,7 @@ std::string MessageLog::channelName(std::uint32_t index)
     std::lock_guard<std::mutex> lock(mutex_);
     const auto found = names_.find(channelAddress | index);
     return found != names_.end() ? found->second
-                                 : "Канал " + std::to_string(index);
+                                 : "Channel " + std::to_string(index);
 }
 
 void MessageLog::add(bool outgoing,
