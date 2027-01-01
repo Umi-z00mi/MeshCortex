@@ -236,15 +236,17 @@ void WebServer::handleClient(int client)
 
 std::string WebServer::page()
 {
-    // Sorted by title, so the list does not jump when new messages arrive.
-    std::map<std::string, std::string> groups;
+    // Channels first, then one group per direct conversation. Sorted by name,
+    // so the list does not jump when new messages arrive.
+    std::map<std::pair<bool, std::string>, std::string> groups;
     for (const auto &entry : log_.latest(pageSize))
     {
-        const std::string title =
-            !entry.isChannel        ? "Личные сообщения"
+        const std::pair<bool, std::string> key{
+            !entry.isChannel,
+            !entry.isChannel        ? entry.name
             : entry.channel.empty() ? "Канал не указан"
-                                    : entry.channel;
-        groups[title] += std::string("<div class=\"") +
+                                    : entry.channel};
+        groups[key] += std::string("<div class=\"") +
                          (entry.outgoing ? "out" : "in") + "\"><small>" +
                          escapeHtml(entry.time) + " · " +
                          (entry.outgoing ? "ответ для " : "от ") +
@@ -256,17 +258,25 @@ std::string WebServer::page()
     std::string links;
     std::string sections;
     std::string selected;
+    bool directStarted = false;
     for (const auto &group : groups)
     {
-        const auto id =
-            "c" + std::to_string(std::hash<std::string>{}(group.first));
-        const auto title = escapeHtml(group.first);
+        const auto &[isDirect, name] = group.first;
+        if (isDirect && !directStarted)
+        {
+            links += "<h4>Личные</h4>";
+            directStarted = true;
+        }
+        // The prefix keeps a user and a channel with one name apart.
+        const auto id = "c" + std::to_string(std::hash<std::string>{}(
+                                  std::string(isDirect ? "u" : "c") + name));
+        const auto title = escapeHtml(name);
         links += "<a href=\"#" + id + "\">" + title + "</a>";
         sections += "<section id=\"" + id + "\"><h3>" + title + "</h3>" +
                     group.second + "</section>";
         selected += "body:has(#" + id + ":target) a[href=\"#" + id + "\"],";
     }
-    selected += "body:not(:has(section:target)) a:first-child{background:#48f4}";
+    selected += "body:not(:has(section:target)) a:first-of-type{background:#48f4}";
 
     return "<!doctype html><html lang=\"ru\"><meta charset=\"utf-8\">"
            "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
@@ -277,6 +287,7 @@ std::string WebServer::page()
            "border-right:1px solid #8886}"
            "nav a{display:block;padding:10px;border-radius:8px;color:inherit;"
            "text-decoration:none;overflow-wrap:anywhere}"
+           "nav h4{margin:12px 10px 4px;opacity:.6}"
            "main{flex:1;min-width:0;overflow:auto;padding:0 12px}"
            "section{display:none}section:target,"
            "main:not(:has(section:target)) section:first-child{display:block}"
