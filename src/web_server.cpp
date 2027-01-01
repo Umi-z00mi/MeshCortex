@@ -7,12 +7,15 @@
 #include <sys/time.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cerrno>
 #include <cstring>
+#include <ctime>
 #include <functional>
 #include <map>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 #include "meshcortex/log.hpp"
 
@@ -23,6 +26,7 @@ namespace
 
 constexpr std::size_t maxRequestSize = 8192;
 constexpr std::size_t pageSize = 500;
+constexpr std::size_t statisticsSize = 100000;
 
 std::string base64(const std::string &input)
 {
@@ -87,6 +91,130 @@ void sendAll(int client, const std::string &data)
         }
         offset += static_cast<std::size_t>(sent);
     }
+}
+
+// Local date in the format of LogEntry::time.
+std::string localDate(int daysAgo)
+{
+    const std::time_t now = std::time(nullptr);
+    std::tm date{};
+    localtime_r(&now, &date);
+    date.tm_mday -= daysAgo;
+    date.tm_hour = 12; // keeps the date correct across clock changes
+    std::mktime(&date);
+    char text[11];
+    std::strftime(text, sizeof(text), "%Y-%m-%d", &date);
+    return text;
+}
+
+using Rows = std::vector<std::pair<std::string, std::size_t>>;
+
+std::string barChart(const std::string &title, const Rows &rows)
+{
+    std::size_t highest = 1;
+    for (const auto &row : rows)
+    {
+        highest = std::max(highest, row.second);
+    }
+    std::string html = "<h3>" + title + "</h3><table>";
+    for (const auto &[label, count] : rows)
+    {
+        html += "<tr><td>" + escapeHtml(label) + "</td><td><i style=\"width:" +
+                std::to_string(count * 100 / highest) + "%\"></i></td><td>" +
+                std::to_string(count) + "</td></tr>";
+    }
+    return html + "</table>";
+}
+
+// The ten largest counters, biggest first.
+Rows top(const std::map<std::string, std::size_t> &counts)
+{
+    Rows rows(counts.begin(), counts.end());
+    std::stable_sort(rows.begin(), rows.end(),
+                     [](const auto &left, const auto &right)
+                     { return left.second > right.second; });
+    if (rows.size() > 10)
+    {
+        rows.resize(10);
+    }
+    return rows;
+}
+
+std::string statisticsPage(const std::vector<LogEntry> &entries)
+{
+    constexpr int chartDays = 14;
+    const auto today = localDate(0);
+    const auto weekStart = localDate(6);
+
+    Rows days;
+    for (int age = chartDays - 1; age >= 0; --age)
+    {
+        days.emplace_back(localDate(age), 0);
+    }
+    Rows hours;
+    for (int hour = 0; hour < 24; ++hour)
+    {
+        hours.emplace_back((hour < 10 ? "0" : "") + std::to_string(hour), 0);
+    }
+    std::map<std::string, std::size_t> channels;
+    std::map<std::string, std::size_t> senders;
+    // Index 0 counts received messages, index 1 sent replies.
+    std::size_t totalToday[2]{};
+    std::size_t totalWeek[2]{};
+    std::size_t total[2]{};
+
+    for (const auto &entry : entries)
+    {
+        const auto date = entry.time.substr(0, 10);
+        const int direction = entry.outgoing ? 1 : 0;
+        ++total[direction];
+        totalToday[direction] += date == today ? 1 : 0;
+        for (auto &day : days)
+        {
+            day.second += day.first == date ? 1 : 0;
+        }
+        if (date < weekStart)
+        {
+            continue;
+        }
+        ++totalWeek[direction];
+        const auto hour = std::stoul(entry.time.substr(11, 2));
+        if (hour < hours.size())
+        {
+            ++hours[hour].second;
+        }
+        ++channels[!entry.isChannel        ? "Личные сообщения"
+                   : entry.channel.empty() ? "Канал не указан"
+                                           : entry.channel];
+        if (!entry.outgoing)
+        {
+            ++senders[entry.name];
+        }
+    }
+
+    const auto row = [](const std::string &label, const std::size_t *counts)
+    {
+        return "<tr><td>" + label + "</td><td>" + std::to_string(counts[0]) +
+               "</td><td>" + std::to_string(counts[1]) + "</td></tr>";
+    };
+    return "<!doctype html><html lang=\"ru\"><meta charset=\"utf-8\">"
+           "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+           "<meta http-equiv=\"refresh\" content=\"60\"><title>MeshCortex</title>"
+           "<style>:root{color-scheme:light dark}body{font:15px sans-serif;"
+           "max-width:720px;margin:auto;padding:12px}a{color:inherit}"
+           "table{width:100%;border-collapse:collapse}td{padding:3px 8px 3px 0;"
+           "white-space:nowrap}table td:nth-child(2){width:100%}"
+           ".sum td:nth-child(2){width:auto}i{display:block;height:10px;"
+           "background:#48f;border-radius:3px}</style>"
+           "<a href=\"/\">← Сообщения</a><h2>Статистика</h2>"
+           "<table class=\"sum\"><tr><td></td><td>Получено</td>"
+           "<td>Ответы</td></tr>" +
+           row("Сегодня", totalToday) + row("7 дней", totalWeek) +
+           row("Всего", total) + "</table>" +
+           barChart("По дням (14 дней)", days) +
+           barChart("По часам (7 дней)", hours) +
+           barChart("Каналы (7 дней)", top(channels)) +
+           barChart("Активные отправители (7 дней)", top(senders)) + "</html>";
 }
 
 void respond(int client,
@@ -224,6 +352,10 @@ void WebServer::handleClient(int client)
         respond(client, "401 Unauthorized", "Password required",
                 "WWW-Authenticate: Basic realm=\"MeshCortex\"\r\n");
     }
+    else if (request.rfind("GET /stats ", 0) == 0)
+    {
+        respond(client, "200 OK", statisticsPage(log_.latest(statisticsSize)));
+    }
     else if (request.rfind("GET / ", 0) != 0)
     {
         respond(client, "404 Not Found", "Not found");
@@ -276,7 +408,8 @@ std::string WebServer::page()
                     group.second + "</section>";
         selected += "body:has(#" + id + ":target) a[href=\"#" + id + "\"],";
     }
-    selected += "body:not(:has(section:target)) a:first-of-type{background:#48f4}";
+    // The first link leads to statistics, the second is the default section.
+    selected += "body:not(:has(section:target)) a:nth-of-type(2){background:#48f4}";
 
     return "<!doctype html><html lang=\"ru\"><meta charset=\"utf-8\">"
            "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
@@ -294,8 +427,8 @@ std::string WebServer::page()
            "div{border:1px solid #8884;border-radius:8px;padding:8px;"
            "margin:8px 0;overflow-wrap:anywhere}"
            ".out{margin-left:32px;background:#48f2}small{opacity:.7}" +
-           selected + "</style><nav>" + links + "</nav><main>" + sections +
-           "</main></html>";
+           selected + "</style><nav><a href=\"/stats\">📊 Статистика</a>" + links +
+           "</nav><main>" + sections + "</main></html>";
 }
 
 }
