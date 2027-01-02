@@ -4,8 +4,18 @@ MeshCortex stores received text messages and sent replies, with the name, date
 and time, in a local SQLite database. An optional web page shows the latest 500
 entries and refreshes every 30 seconds.
 
-The `/stats` page shows message totals, activity by day and hour, and the most
-active channels and senders. It is built from the latest 100000 history entries.
+The `/stats` page shows message totals, activity by day and hour, the most
+active channels and senders, and reception quality. It is built from the latest
+100000 history entries.
+
+The `/nodes` page lists the contacts of the MeshCore node with their type, last
+advert time and location. The time comes from the advertising node's clock.
+
+## Signal values
+
+SNR and hop counts are recorded for MeshCore messages received since 0.11.0.
+With repeaters on the path, SNR describes the link to the last repeater, so the
+statistics average it only for messages heard directly.
 
 ## Configuration
 

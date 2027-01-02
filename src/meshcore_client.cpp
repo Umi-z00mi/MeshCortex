@@ -25,9 +25,7 @@ constexpr std::size_t recentMessageLimit = 32;
 constexpr char cmdGetContacts = 0x04;
 constexpr char cmdGetChannel = 0x1F;
 constexpr char channelCount = 8;
-// Offset and size of the name in a contact frame.
-constexpr std::size_t contactNameOffset = 100;
-constexpr std::size_t contactNameSize = 32;
+constexpr std::size_t channelNameSize = 32;
 
 }
 
@@ -144,19 +142,20 @@ void MeshCoreClient::run(const ReceiveHandler &handler,
         {
             requestNextMessage();
         }
-        else if (code == 0x12 && frame.size() >= 2 + contactNameSize)
+        else if (code == 0x12 && frame.size() >= 2 + channelNameSize)
         {
-            const auto name = frame.substr(2, contactNameSize);
-            contactHandler(channelAddress | meshcore::byteAt(frame, 1),
-                           name.substr(0, name.find('\0')));
+            const auto name = frame.substr(2, channelNameSize);
+            meshcore::Contact channel;
+            channel.address = channelAddress | meshcore::byteAt(frame, 1);
+            channel.name = name.substr(0, name.find('\0'));
+            contactHandler(channel);
         }
-        else if ((code == 0x03 || code == 0x8A) &&
-                 frame.size() >= contactNameOffset + contactNameSize)
+        else if (code == 0x03 || code == 0x8A)
         {
-            const auto name =
-                frame.substr(contactNameOffset, contactNameSize);
-            contactHandler(meshcore::readLittleEndian(frame, 1, 6),
-                           name.substr(0, name.find('\0')));
+            if (const auto contact = meshcore::parseContact(frame))
+            {
+                contactHandler(*contact);
+            }
         }
         else if (code == 0x80 &&
                  std::chrono::steady_clock::now() - lastContactsTime_ >=
