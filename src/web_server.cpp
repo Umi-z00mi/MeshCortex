@@ -254,6 +254,8 @@ std::string nodesPage(const std::vector<Node> &nodes,
     // Index 0 holds active nodes, index 1 the others.
     std::string groups[2];
     std::size_t counts[2]{};
+    std::size_t typeTotal[5]{};
+    std::size_t typeActive[5]{};
     for (const auto &node : nodes)
     {
         const bool active =
@@ -262,6 +264,9 @@ std::string nodesPage(const std::vector<Node> &nodes,
         const int group = active ? 0 : 1;
         auto &rows = groups[group];
         ++counts[group];
+        const int type = node.type >= 0 && node.type <= 4 ? node.type : 0;
+        ++typeTotal[type];
+        typeActive[type] += active ? 1 : 0;
         std::string location = "–";
         if (node.latitude != 0 || node.longitude != 0)
         {
@@ -272,10 +277,26 @@ std::string nodesPage(const std::vector<Node> &nodes,
                        latitude + "/" + longitude + "\">map</a>";
         }
         rows += "<tr><td>" + escapeHtml(node.name) + "</td><td>" +
-                types[node.type >= 0 && node.type <= 4 ? node.type : 0] +
+                types[type] +
                 "</td><td>" + node.lastAdvert + "</td><td>" + location +
                 "</td></tr>";
     }
+
+    const auto summary = [](const std::string &label, std::size_t total,
+                            std::size_t active)
+    {
+        return "<tr><td>" + label + "</td><td>" + std::to_string(total) +
+               "</td><td>" + std::to_string(active) + "</td></tr>";
+    };
+    html += "<table><tr><th>Type</th><th>Total</th><th>Active 24h</th></tr>";
+    for (int type = 0; type < 5; ++type)
+    {
+        if (typeTotal[type] != 0)
+        {
+            html += summary(types[type], typeTotal[type], typeActive[type]);
+        }
+    }
+    html += summary("<b>All</b>", nodes.size(), counts[0]) + "</table>";
 
     const char *titles[] = {"Active in the last 24 hours", "Others"};
     for (int group = 0; group < 2; ++group)
