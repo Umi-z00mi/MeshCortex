@@ -14,6 +14,7 @@
 #include <ctime>
 #include <functional>
 #include <map>
+#include <set>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -105,6 +106,17 @@ std::string localDate(int daysAgo)
     std::mktime(&date);
     char text[11];
     std::strftime(text, sizeof(text), "%Y-%m-%d", &date);
+    return text;
+}
+
+// Local time the given seconds ago, in the format of LogEntry::time.
+std::string localTime(std::time_t secondsAgo)
+{
+    const std::time_t moment = std::time(nullptr) - secondsAgo;
+    std::tm parts{};
+    localtime_r(&moment, &parts);
+    char text[20];
+    std::strftime(text, sizeof(text), "%Y-%m-%d %H:%M:%S", &parts);
     return text;
 }
 
@@ -210,7 +222,8 @@ std::string signalTable(const std::vector<LogEntry> &entries,
     return html + "</table>";
 }
 
-std::string nodesPage(const std::vector<Node> &nodes)
+std::string nodesPage(const std::vector<Node> &nodes,
+                      const std::vector<LogEntry> &entries)
 {
     static const char *types[] = {"Unknown", "Companion", "Repeater",
                                   "Room server", "Sensor"};
@@ -223,11 +236,32 @@ std::string nodesPage(const std::vector<Node> &nodes)
         "table{width:100%;border-collapse:collapse}td,th{padding:5px 8px 5px 0;"
         "text-align:left;border-bottom:1px solid #8884}</style>"
         "<a href=\"/\">← Messages</a><h2>Nodes (" +
-        std::to_string(nodes.size()) +
-        ")</h2><table><tr><th>Name</th><th>Type</th><th>Last advert</th>"
-        "<th>Location</th></tr>";
+        std::to_string(nodes.size()) + ")</h2>";
+
+    // Active means an advert or a message within the last 24 hours.
+    const auto since = localTime(24 * 60 * 60);
+    // Allows for an advertising node whose clock runs slightly ahead.
+    const auto until = localTime(-60 * 60);
+    std::set<std::string> heard;
+    for (const auto &entry : entries)
+    {
+        if (!entry.outgoing && entry.time >= since)
+        {
+            heard.insert(entry.name);
+        }
+    }
+
+    // Index 0 holds active nodes, index 1 the others.
+    std::string groups[2];
+    std::size_t counts[2]{};
     for (const auto &node : nodes)
     {
+        const bool active =
+            heard.count(node.name) != 0 ||
+            (node.lastAdvert >= since && node.lastAdvert <= until);
+        const int group = active ? 0 : 1;
+        auto &rows = groups[group];
+        ++counts[group];
         std::string location = "–";
         if (node.latitude != 0 || node.longitude != 0)
         {
@@ -237,12 +271,22 @@ std::string nodesPage(const std::vector<Node> &nodes)
                        latitude + "&mlon=" + longitude + "#map=13/" +
                        latitude + "/" + longitude + "\">map</a>";
         }
-        html += "<tr><td>" + escapeHtml(node.name) + "</td><td>" +
+        rows += "<tr><td>" + escapeHtml(node.name) + "</td><td>" +
                 types[node.type >= 0 && node.type <= 4 ? node.type : 0] +
                 "</td><td>" + node.lastAdvert + "</td><td>" + location +
                 "</td></tr>";
     }
-    return html + "</table></html>";
+
+    const char *titles[] = {"Active in the last 24 hours", "Others"};
+    for (int group = 0; group < 2; ++group)
+    {
+        html += std::string("<h3>") + titles[group] + " (" +
+                std::to_string(counts[group]) +
+                ")</h3><table><tr><th>Name</th><th>Type</th>"
+                "<th>Last advert</th><th>Location</th></tr>" +
+                groups[group] + "</table>";
+    }
+    return html + "</html>";
 }
 
 std::string statisticsPage(const std::vector<LogEntry> &entries)
@@ -465,7 +509,8 @@ void WebServer::handleClient(int client)
     }
     else if (request.rfind("GET /nodes ", 0) == 0)
     {
-        respond(client, "200 OK", nodesPage(log_.nodes()));
+        respond(client, "200 OK", nodesPage(log_.nodes(),
+                                             log_.latest(statisticsSize)));
     }
     else if (request.rfind("GET / ", 0) != 0)
     {
