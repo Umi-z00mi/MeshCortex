@@ -62,6 +62,11 @@ void MessageLog::open(const std::string &path)
                  "type INTEGER NOT NULL, last_advert INTEGER NOT NULL,"
                  "latitude REAL NOT NULL, longitude REAL NOT NULL)",
                  nullptr, nullptr, nullptr);
+    // Columns added in 0.12.0.
+    sqlite3_exec(database_, "ALTER TABLE messages ADD COLUMN latitude REAL",
+                 nullptr, nullptr, nullptr);
+    sqlite3_exec(database_, "ALTER TABLE messages ADD COLUMN longitude REAL",
+                 nullptr, nullptr, nullptr);
     // Rename the fallback channel names stored by versions before 0.10.1.
     sqlite3_exec(database_,
                  "UPDATE messages SET channel = 'Channel ' || substr(channel, 7) "
@@ -100,6 +105,30 @@ std::string MessageLog::channelName(std::uint32_t index)
                                  : "Channel " + std::to_string(index);
 }
 
+void MessageLog::setPosition(const Position &position)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    position_ = position;
+    positionTime_ = std::chrono::steady_clock::now();
+}
+
+std::optional<Position> MessageLog::position()
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    return freshPosition();
+}
+
+// The caller holds the mutex. Older positions may no longer be true.
+std::optional<Position> MessageLog::freshPosition() const
+{
+    if (std::chrono::steady_clock::now() - positionTime_ >
+        std::chrono::minutes(2))
+    {
+        return std::nullopt;
+    }
+    return position_;
+}
+
 void MessageLog::add(bool outgoing,
                      const std::string &channel,
                      const std::string &name,
@@ -116,8 +145,8 @@ void MessageLog::add(bool outgoing,
     bool stored = sqlite3_prepare_v2(
                       database_,
                       "INSERT INTO messages "
-                      "(outgoing, is_channel, name, text, channel, snr, hops) "
-                      "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                      "(outgoing, is_channel, name, text, channel, snr, hops, "
+                      "latitude, longitude) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                       -1, &statement, nullptr) == SQLITE_OK;
     if (stored)
     {
@@ -134,6 +163,11 @@ void MessageLog::add(bool outgoing,
         if (hops)
         {
             sqlite3_bind_int(statement, 7, *hops);
+        }
+        if (const auto here = freshPosition())
+        {
+            sqlite3_bind_double(statement, 8, here->latitude);
+            sqlite3_bind_double(statement, 9, here->longitude);
         }
         stored = sqlite3_step(statement) == SQLITE_DONE;
     }
@@ -157,7 +191,8 @@ std::vector<LogEntry> MessageLog::latest(std::size_t limit)
     if (sqlite3_prepare_v2(
             database_,
             "SELECT datetime(created_at, 'unixepoch', 'localtime'), "
-            "outgoing, is_channel, name, text, channel, snr, hops FROM messages "
+            "outgoing, is_channel, name, text, channel, snr, hops, "
+            "latitude, longitude FROM messages "
             "ORDER BY id DESC LIMIT ?",
             -1, &statement, nullptr) == SQLITE_OK)
     {
@@ -171,7 +206,15 @@ std::vector<LogEntry> MessageLog::latest(std::size_t limit)
                                column(statement, 3),
                                column(statement, 4),
                                std::nullopt,
+                               std::nullopt,
+                               std::nullopt,
                                std::nullopt});
+            if (sqlite3_column_type(statement, 8) != SQLITE_NULL &&
+                sqlite3_column_type(statement, 9) != SQLITE_NULL)
+            {
+                entries.back().latitude = sqlite3_column_double(statement, 8);
+                entries.back().longitude = sqlite3_column_double(statement, 9);
+            }
             if (sqlite3_column_type(statement, 6) != SQLITE_NULL)
             {
                 entries.back().snr = static_cast<float>(

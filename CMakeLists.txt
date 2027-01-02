@@ -96,6 +96,7 @@ target_link_libraries(meshcortex_meshtastic_proto
 add_executable(MeshCortex
     src/app.cpp
     src/config.cpp
+    src/gps_client.cpp
     src/main.cpp
     src/meshcore_client.cpp
     src/message_log.cpp

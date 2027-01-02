@@ -222,6 +222,56 @@ std::string signalTable(const std::vector<LogEntry> &entries,
     return html + "</table>";
 }
 
+std::string mapLink(double latitude, double longitude, const std::string &text)
+{
+    const auto lat = decimal(latitude, 5);
+    const auto lon = decimal(longitude, 5);
+    return "<a href=\"https://www.openstreetmap.org/?mlat=" + lat +
+           "&mlon=" + lon + "#map=14/" + lat + "/" + lon + "\">" + text +
+           "</a>";
+}
+
+// Current position and the places where messages were received.
+std::string locationSection(const std::vector<LogEntry> &entries,
+                            const std::optional<Position> &current,
+                            const std::string &since)
+{
+    const auto label = [](double latitude, double longitude)
+    { return decimal(latitude, 3) + ", " + decimal(longitude, 3); };
+    // Three decimals group points about 100 metres apart.
+    std::map<std::string, std::pair<Position, std::size_t>> places;
+    for (const auto &entry : entries)
+    {
+        if (entry.outgoing || !entry.latitude || !entry.longitude ||
+            entry.time.substr(0, 10) < since)
+        {
+            continue;
+        }
+        auto &place = places[label(*entry.latitude, *entry.longitude)];
+        place.first = {*entry.latitude, *entry.longitude};
+        ++place.second;
+    }
+
+    std::string html = "<h3>Location</h3><p>Current: ";
+    html += current ? mapLink(current->latitude, current->longitude,
+                              label(current->latitude, current->longitude))
+                    : std::string("no GNSS fix");
+    html += "</p>";
+    if (!places.empty())
+    {
+        html += "<table class=\"grid\"><tr><th>Collected at (7 days)</th>"
+                "<th>Messages</th></tr>";
+        for (const auto &[name, place] : places)
+        {
+            html += "<tr><td>" +
+                    mapLink(place.first.latitude, place.first.longitude, name) +
+                    "</td><td>" + std::to_string(place.second) + "</td></tr>";
+        }
+        html += "</table>";
+    }
+    return html;
+}
+
 std::string nodesPage(const std::vector<Node> &nodes,
                       const std::vector<LogEntry> &entries)
 {
@@ -270,11 +320,7 @@ std::string nodesPage(const std::vector<Node> &nodes,
         std::string location = "–";
         if (node.latitude != 0 || node.longitude != 0)
         {
-            const auto latitude = decimal(node.latitude, 5);
-            const auto longitude = decimal(node.longitude, 5);
-            location = "<a href=\"https://www.openstreetmap.org/?mlat=" +
-                       latitude + "&mlon=" + longitude + "#map=13/" +
-                       latitude + "/" + longitude + "\">map</a>";
+            location = mapLink(node.latitude, node.longitude, "map");
         }
         rows += "<tr><td>" + escapeHtml(node.name) + "</td><td>" +
                 types[type] +
@@ -310,7 +356,8 @@ std::string nodesPage(const std::vector<Node> &nodes,
     return html + "</html>";
 }
 
-std::string statisticsPage(const std::vector<LogEntry> &entries)
+std::string statisticsPage(const std::vector<LogEntry> &entries,
+                           const std::optional<Position> &position)
 {
     constexpr int chartDays = 14;
     const auto today = localDate(0);
@@ -382,6 +429,7 @@ std::string statisticsPage(const std::vector<LogEntry> &entries)
            "<td>Replies</td></tr>" +
            row("Today", totalToday) + row("7 days", totalWeek) +
            row("Total", total) + "</table>" +
+           locationSection(entries, position, weekStart) +
            barChart("By day (14 days)", days) +
            barChart("By hour (7 days)", hours) +
            barChart("Channels (7 days)", top(channels)) +
@@ -526,7 +574,8 @@ void WebServer::handleClient(int client)
     }
     else if (request.rfind("GET /stats ", 0) == 0)
     {
-        respond(client, "200 OK", statisticsPage(log_.latest(statisticsSize)));
+        respond(client, "200 OK", statisticsPage(log_.latest(statisticsSize),
+                                                  log_.position()));
     }
     else if (request.rfind("GET /nodes ", 0) == 0)
     {

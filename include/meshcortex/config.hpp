@@ -38,6 +38,9 @@ struct Config
     std::string webBind{"127.0.0.1"};
     std::uint16_t webPort{8080};
     std::string webPassword{};
+    bool gpsEnabled{false};
+    std::string gpsHost{"127.0.0.1"};
+    std::uint16_t gpsPort{2947};
 
     static Config load(const std::string &path);
     void validate() const;

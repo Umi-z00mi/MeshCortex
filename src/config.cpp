@@ -263,6 +263,18 @@ Config Config::load(const std::string &path)
         {
             config.webPassword = value;
         }
+        else if (key == "gps_enabled")
+        {
+            config.gpsEnabled = parseBoolean(value, key, lineNumber);
+        }
+        else if (key == "gps_host")
+        {
+            config.gpsHost = value;
+        }
+        else if (key == "gps_port")
+        {
+            config.gpsPort = parsePort(value, key, lineNumber);
+        }
         else
         {
             throw std::runtime_error("unknown config key '" + key +
@@ -280,9 +292,9 @@ Config Config::load(const std::string &path)
 
 void Config::validate() const
 {
-    if (webEnabled && !messageLogEnabled)
+    if ((webEnabled || gpsEnabled) && !messageLogEnabled)
     {
-        throw std::runtime_error("web_enabled requires message_log_enabled");
+        throw std::runtime_error("web_enabled and gps_enabled require message_log_enabled");
     }
     if (meshBackend != "meshtastic" && meshBackend != "meshcore")
     {

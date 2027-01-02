@@ -1,6 +1,7 @@
 #include "meshcortex/app.hpp"
 
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <string>
 #include <utility>
@@ -19,6 +20,14 @@ App::App(Config config)
            config_.webBind,
            config_.webPort,
            config_.webPassword),
+      gps_(config_.gpsHost,
+           config_.gpsPort,
+           [this](double latitude, double longitude)
+           {
+               // The position is approximate on purpose: about 100 metres.
+               messageLog_.setPosition({std::round(latitude * 1000) / 1000,
+                                        std::round(longitude * 1000) / 1000});
+           }),
       meshtastic_(config_.meshtasticHost,
                   config_.meshtasticPort,
                   config_.channelIndex),
@@ -63,6 +72,10 @@ void App::startHistory()
     try
     {
         messageLog_.open(config_.messageLogDatabase);
+        if (config_.gpsEnabled)
+        {
+            gps_.start();
+        }
         if (config_.webEnabled)
         {
             web_.start();
@@ -238,6 +251,7 @@ void App::shutdown()
 {
     stopComponents();
     web_.stop();
+    gps_.stop();
     meshtastic_.close();
     meshcore_.close();
     if (statisticsActive_)

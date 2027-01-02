@@ -4,6 +4,7 @@
 #include <string>
 
 #include "meshcortex/config.hpp"
+#include "meshcortex/gps_client.hpp"
 #include "meshcortex/meshcore_client.hpp"
 #include "meshcortex/message.hpp"
 #include "meshcortex/message_log.hpp"
@@ -40,6 +41,7 @@ private:
     MessageQueue<AIResponse> responses_;
     MessageLog messageLog_;
     WebServer web_;
+    GpsClient gps_;
     MeshtasticClient meshtastic_;
     MeshCoreClient meshcore_;
     NetworkStore networkStore_;

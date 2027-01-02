@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -25,6 +26,14 @@ struct LogEntry
     std::string text;
     std::optional<float> snr;
     std::optional<int> hops; // -1 for a direct route
+    std::optional<double> latitude; // where it was collected
+    std::optional<double> longitude;
+};
+
+struct Position
+{
+    double latitude{0};
+    double longitude{0};
 };
 
 struct Node
@@ -60,6 +69,9 @@ public:
              const std::string &text,
              std::optional<float> snr = std::nullopt,
              std::optional<int> hops = std::nullopt);
+    // Messages get this position while it is fresh.
+    void setPosition(const Position &position);
+    std::optional<Position> position();
     void saveNode(const Node &node, std::uint32_t lastAdvert);
     std::vector<Node> nodes();
     std::vector<LogEntry> latest(std::size_t limit);
@@ -67,7 +79,11 @@ public:
 private:
     sqlite3 *database_{nullptr};
     std::map<NodeAddress, std::string> names_;
+    std::optional<Position> position_;
+    std::chrono::steady_clock::time_point positionTime_{};
     std::mutex mutex_;
+
+    std::optional<Position> freshPosition() const;
 };
 
 }
