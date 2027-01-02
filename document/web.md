@@ -32,6 +32,11 @@ gps_port=2947
 Check that `gpsd` delivers a fix with `gpspipe -w -n 10` (package
 `gpsd-clients`).
 
+The statistics page adds the district, town or village next to the coordinates.
+The browser asks the OpenStreetMap Nominatim service for it, so the viewing
+device needs internet access and the coordinates are sent to that service.
+Names are cached in the browser. Data © OpenStreetMap contributors (ODbL).
+
 ## Configuration
 
 ```

@@ -231,6 +231,39 @@ std::string mapLink(double latitude, double longitude, const std::string &text)
            "</a>";
 }
 
+// Filled by placeScript with the name of the district, town or village.
+std::string placeName(const std::string &latitude, const std::string &longitude)
+{
+    return "<span class=\"place\" data-at=\"lat=" + latitude +
+           "&amp;lon=" + longitude + "\"></span>";
+}
+
+// Names come from OpenStreetMap. The browser caches them and asks for at most
+// one name per second, as the Nominatim usage policy requires.
+const char *placeScript = R"JS(<script>
+(async () => {
+  for (const item of document.querySelectorAll('.place')) {
+    const key = 'place:' + item.dataset.at;
+    let name = null;
+    try { name = localStorage.getItem(key); } catch (error) {}
+    if (!name) {
+      try {
+        const reply = await fetch('https://nominatim.openstreetmap.org/reverse' +
+          '?format=jsonv2&zoom=14&accept-language=en&' + item.dataset.at);
+        const address = (await reply.json()).address || {};
+        name = [address.village || address.neighbourhood || address.quarter ||
+                address.suburb || address.city_district,
+                address.city || address.town || address.municipality]
+          .filter(Boolean).join(', ');
+        if (name) localStorage.setItem(key, name);
+      } catch (error) {}
+      await new Promise(done => setTimeout(done, 1100));
+    }
+    if (name) item.textContent = ' — ' + name;
+  }
+})();
+</script>)JS";
+
 // Current position and the places where messages were received.
 std::string locationSection(const std::vector<LogEntry> &entries,
                             const std::optional<Position> &current,
@@ -254,7 +287,9 @@ std::string locationSection(const std::vector<LogEntry> &entries,
 
     std::string html = "<h3>Location</h3><p>Current: ";
     html += current ? mapLink(current->latitude, current->longitude,
-                              label(current->latitude, current->longitude))
+                              label(current->latitude, current->longitude)) +
+                          placeName(decimal(current->latitude, 3),
+                                    decimal(current->longitude, 3))
                     : std::string("no GNSS fix");
     html += "</p>";
     if (!places.empty())
@@ -265,6 +300,8 @@ std::string locationSection(const std::vector<LogEntry> &entries,
         {
             html += "<tr><td>" +
                     mapLink(place.first.latitude, place.first.longitude, name) +
+                    placeName(decimal(place.first.latitude, 3),
+                              decimal(place.first.longitude, 3)) +
                     "</td><td>" + std::to_string(place.second) + "</td></tr>";
         }
         html += "</table>";
@@ -434,7 +471,9 @@ std::string statisticsPage(const std::vector<LogEntry> &entries,
            barChart("By hour (7 days)", hours) +
            barChart("Channels (7 days)", top(channels)) +
            barChart("Top senders (7 days)", top(senders)) +
-           signalTable(entries, weekStart) + "</html>";
+           signalTable(entries, weekStart) +
+           "<p><small>Place names © OpenStreetMap contributors</small></p>" +
+           placeScript + "</html>";
 }
 
 void respond(int client,
