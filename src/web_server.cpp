@@ -358,6 +358,11 @@ std::string nodesPage(const std::vector<Node> &nodes,
         if (node.latitude != 0 || node.longitude != 0)
         {
             location = mapLink(node.latitude, node.longitude, "map");
+            const auto latitude = decimal(node.latitude, 5);
+            const auto longitude = decimal(node.longitude, 5);
+            location = "<a href=\"https://www.openstreetmap.org/?mlat=" +
+                       latitude + "&mlon=" + longitude + "#map=13/" +
+                       latitude + "/" + longitude + "\">map</a>";
         }
         rows += "<tr><td>" + escapeHtml(node.name) + "</td><td>" +
                 types[type] +
