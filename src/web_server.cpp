@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <cstdio>
 #include <cstring>
 #include <ctime>
 #include <functional>
@@ -140,6 +141,110 @@ Rows top(const std::map<std::string, std::size_t> &counts)
     return rows;
 }
 
+std::string decimal(double value, int digits)
+{
+    char text[32];
+    std::snprintf(text, sizeof(text), "%.*f", digits, value);
+    return text;
+}
+
+// Reception details of a message, empty if none were recorded.
+std::string signalText(const LogEntry &entry)
+{
+    std::string text;
+    if (entry.snr)
+    {
+        text += " · SNR " + decimal(*entry.snr, 1) + " dB";
+    }
+    if (entry.hops)
+    {
+        text += *entry.hops < 0    ? std::string(" · direct route")
+                : *entry.hops == 0 ? std::string(" · heard directly")
+                                   : " · hops: " + std::to_string(*entry.hops);
+    }
+    return text;
+}
+
+// SNR is averaged only without repeaters: otherwise it measures the last one.
+std::string signalTable(const std::vector<LogEntry> &entries,
+                        const std::string &since)
+{
+    struct Signal
+    {
+        std::size_t flooded{0};
+        std::size_t hops{0};
+        std::size_t heard{0};
+        double snr{0};
+    };
+    std::map<std::string, Signal> senders;
+    for (const auto &entry : entries)
+    {
+        if (entry.outgoing || !entry.hops || *entry.hops < 0 ||
+            entry.time.substr(0, 10) < since)
+        {
+            continue;
+        }
+        auto &signal = senders[entry.name];
+        ++signal.flooded;
+        signal.hops += static_cast<std::size_t>(*entry.hops);
+        if (*entry.hops == 0 && entry.snr)
+        {
+            ++signal.heard;
+            signal.snr += *entry.snr;
+        }
+    }
+    std::string html =
+        "<h3>Signal (7 days)</h3><table class=\"grid\"><tr><th>Sender</th>"
+        "<th>Messages</th><th>Avg hops</th><th>Direct SNR</th></tr>";
+    for (const auto &[name, signal] : senders)
+    {
+        html += "<tr><td>" + escapeHtml(name) + "</td><td>" +
+                std::to_string(signal.flooded) + "</td><td>" +
+                decimal(static_cast<double>(signal.hops) / signal.flooded, 1) +
+                "</td><td>" +
+                (signal.heard == 0
+                     ? std::string("–")
+                     : decimal(signal.snr / signal.heard, 1) + " dB") +
+                "</td></tr>";
+    }
+    return html + "</table>";
+}
+
+std::string nodesPage(const std::vector<Node> &nodes)
+{
+    static const char *types[] = {"Unknown", "Companion", "Repeater",
+                                  "Room server", "Sensor"};
+    std::string html =
+        "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+        "<meta http-equiv=\"refresh\" content=\"60\"><title>MeshCortex</title>"
+        "<style>:root{color-scheme:light dark}body{font:15px sans-serif;"
+        "max-width:820px;margin:auto;padding:12px}a{color:inherit}"
+        "table{width:100%;border-collapse:collapse}td,th{padding:5px 8px 5px 0;"
+        "text-align:left;border-bottom:1px solid #8884}</style>"
+        "<a href=\"/\">← Messages</a><h2>Nodes (" +
+        std::to_string(nodes.size()) +
+        ")</h2><table><tr><th>Name</th><th>Type</th><th>Last advert</th>"
+        "<th>Location</th></tr>";
+    for (const auto &node : nodes)
+    {
+        std::string location = "–";
+        if (node.latitude != 0 || node.longitude != 0)
+        {
+            const auto latitude = decimal(node.latitude, 5);
+            const auto longitude = decimal(node.longitude, 5);
+            location = "<a href=\"https://www.openstreetmap.org/?mlat=" +
+                       latitude + "&mlon=" + longitude + "#map=13/" +
+                       latitude + "/" + longitude + "\">map</a>";
+        }
+        html += "<tr><td>" + escapeHtml(node.name) + "</td><td>" +
+                types[node.type >= 0 && node.type <= 4 ? node.type : 0] +
+                "</td><td>" + node.lastAdvert + "</td><td>" + location +
+                "</td></tr>";
+    }
+    return html + "</table></html>";
+}
+
 std::string statisticsPage(const std::vector<LogEntry> &entries)
 {
     constexpr int chartDays = 14;
@@ -204,7 +309,8 @@ std::string statisticsPage(const std::vector<LogEntry> &entries)
            "max-width:720px;margin:auto;padding:12px}a{color:inherit}"
            "table{width:100%;border-collapse:collapse}td{padding:3px 8px 3px 0;"
            "white-space:nowrap}table td:nth-child(2){width:100%}"
-           ".sum td:nth-child(2){width:auto}i{display:block;height:10px;"
+           ".sum td:nth-child(2),.grid td:nth-child(2){width:auto}"
+           ".grid th{text-align:left}i{display:block;height:10px;"
            "background:#48f;border-radius:3px}</style>"
            "<a href=\"/\">← Messages</a><h2>Statistics</h2>"
            "<table class=\"sum\"><tr><td></td><td>Received</td>"
@@ -214,7 +320,8 @@ std::string statisticsPage(const std::vector<LogEntry> &entries)
            barChart("By day (14 days)", days) +
            barChart("By hour (7 days)", hours) +
            barChart("Channels (7 days)", top(channels)) +
-           barChart("Top senders (7 days)", top(senders)) + "</html>";
+           barChart("Top senders (7 days)", top(senders)) +
+           signalTable(entries, weekStart) + "</html>";
 }
 
 void respond(int client,
@@ -356,6 +463,10 @@ void WebServer::handleClient(int client)
     {
         respond(client, "200 OK", statisticsPage(log_.latest(statisticsSize)));
     }
+    else if (request.rfind("GET /nodes ", 0) == 0)
+    {
+        respond(client, "200 OK", nodesPage(log_.nodes()));
+    }
     else if (request.rfind("GET / ", 0) != 0)
     {
         respond(client, "404 Not Found", "Not found");
@@ -385,7 +496,7 @@ std::string WebServer::page()
                           : entry.isChannel ? std::string("reply")
                                             : "reply to " +
                                                   escapeHtml(entry.name)) +
-                         "</small><br>" +
+                         signalText(entry) + "</small><br>" +
                          escapeHtml(entry.text) + "</div>";
     }
 
@@ -411,8 +522,8 @@ std::string WebServer::page()
                     group.second + "</section>";
         selected += "body:has(#" + id + ":target) a[href=\"#" + id + "\"],";
     }
-    // The first link leads to statistics, the second is the default section.
-    selected += "body:not(:has(section:target)) a:nth-of-type(2){background:#48f4}";
+    // Two page links come first, so the third link is the default section.
+    selected += "body:not(:has(section:target)) a:nth-of-type(3){background:#48f4}";
 
     return "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\">"
            "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
@@ -430,7 +541,8 @@ std::string WebServer::page()
            "div{border:1px solid #8884;border-radius:8px;padding:8px;"
            "margin:8px 0;overflow-wrap:anywhere}"
            ".out{margin-left:32px;background:#48f2}small{opacity:.7}" +
-           selected + "</style><nav><a href=\"/stats\">📊 Statistics</a>" + links +
+           selected + "</style><nav><a href=\"/stats\">📊 Statistics</a>"
+           "<a href=\"/nodes\">📡 Nodes</a>" + links +
            "</nav><main>" + sections + "</main></html>";
 }
 

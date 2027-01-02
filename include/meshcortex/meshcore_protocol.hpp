@@ -22,6 +22,19 @@ struct TextMessage
     std::uint64_t senderPrefix{0}; // direct messages only
     std::uint32_t timestamp{0};
     std::string text;
+    std::optional<float> snr; // version 3 frames only
+    int hops{-1};             // -1 for a direct route
+};
+
+// A contact of the node, or a channel (then only address and name are set).
+struct Contact
+{
+    std::uint64_t address{0};
+    std::string name;
+    std::uint8_t type{0};
+    std::uint32_t lastAdvert{0};
+    double latitude{0};
+    double longitude{0};
 };
 
 inline std::uint8_t byteAt(const std::string &data, std::size_t index)
@@ -85,7 +98,14 @@ inline std::optional<TextMessage> parseTextMessage(const std::string &frame)
     {
         message.channel = byteAt(frame, offset);
     }
-    offset += addressLength + 1; // skip the path length
+    if (code == 0x10 || code == 0x11)
+    {
+        message.snr = static_cast<std::int8_t>(byteAt(frame, 1)) / 4.0F;
+    }
+    // The upper two bits of the path length hold the path hash size.
+    const auto pathLength = byteAt(frame, offset + addressLength);
+    message.hops = pathLength == 0xFF ? -1 : pathLength & 0x3F;
+    offset += addressLength + 1;
     if (byteAt(frame, offset) != 0)
     {
         return std::nullopt;
@@ -95,6 +115,30 @@ inline std::optional<TextMessage> parseTextMessage(const std::string &frame)
         static_cast<std::uint32_t>(readLittleEndian(frame, offset, 4));
     message.text = frame.substr(offset + 4);
     return message;
+}
+
+inline std::optional<Contact> parseContact(const std::string &frame)
+{
+    if (frame.size() < 144)
+    {
+        return std::nullopt;
+    }
+    const auto coordinate = [&frame](std::size_t offset)
+    {
+        return static_cast<std::int32_t>(
+                   readLittleEndian(frame, offset, 4)) /
+               1e6;
+    };
+    Contact contact;
+    contact.address = readLittleEndian(frame, 1, 6);
+    contact.type = byteAt(frame, 33);
+    const auto name = frame.substr(100, 32);
+    contact.name = name.substr(0, name.find('\0'));
+    contact.lastAdvert =
+        static_cast<std::uint32_t>(readLittleEndian(frame, 132, 4));
+    contact.latitude = coordinate(136);
+    contact.longitude = coordinate(140);
+    return contact;
 }
 
 inline std::string directTextCommand(std::uint64_t prefix,

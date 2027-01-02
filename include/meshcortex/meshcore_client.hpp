@@ -21,7 +21,7 @@ public:
     using ReceiveHandler =
         std::function<void(const meshcore::TextMessage &, bool isBacklog)>;
     using ContactHandler =
-        std::function<void(NodeAddress, const std::string &name)>;
+        std::function<void(const meshcore::Contact &)>;
 
     MeshCoreClient(std::string host,
                    std::uint16_t port,

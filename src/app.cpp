@@ -88,7 +88,7 @@ void App::sendText(const std::string &text, NodeAddress destination)
     messageLog_.add(
         true,
         isChannel ? messageLog_.channelName(config_.channelIndex) : "",
-        isChannel ? "всех" : messageLog_.nameFor(destination),
+        isChannel ? "all" : messageLog_.nameFor(destination),
         text);
 }
 
@@ -160,7 +160,7 @@ void App::runMeshCore(const volatile std::sig_atomic_t &stopRequested)
             {
                 messageLog_.add(false, "",
                                 messageLog_.nameFor(message.senderPrefix),
-                                message.text);
+                                message.text, message.snr, message.hops);
                 if (!isBacklog)
                 {
                     router_.handleText(message.senderPrefix, message.text,
@@ -176,15 +176,24 @@ void App::runMeshCore(const volatile std::sig_atomic_t &stopRequested)
             messageLog_.add(false,
                             messageLog_.channelName(message.channel),
                             named ? message.text.substr(0, separator) : "?",
-                            text);
+                            text, message.snr, message.hops);
             if (!isBacklog)
             {
                 router_.handleText(channelAddress, text, false,
                                    message.channel);
             }
         },
-        [this](NodeAddress address, const std::string &name)
-        { messageLog_.setName(address, name); },
+        [this](const meshcore::Contact &contact)
+        {
+            messageLog_.setName(contact.address, contact.name);
+            if ((contact.address & channelAddress) == 0)
+            {
+                messageLog_.saveNode({contact.address, contact.name,
+                                      contact.type, "", contact.latitude,
+                                      contact.longitude},
+                                     contact.lastAdvert);
+            }
+        },
         stopRequested);
 }
 
